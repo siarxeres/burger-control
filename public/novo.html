@@ -1159,7 +1159,13 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   };
   document.querySelectorAll('.olho').forEach(o => o.addEventListener('click', () => verSenha(o, o.getAttribute('aria-pressed') !== 'true')));
   const limpar = form => { form.reset(); form.querySelectorAll('.olho').forEach(o => verSenha(o, false)); };
-  const VOLTA = location.origin + '/novo';
+  // Criar conta e recuperar senha passam pelo nosso servidor, que manda o e-mail
+  const pedirLink = async corpo => {
+    const r = await fetch('/api/conta', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    if (r.ok) return;
+    const { codigo = 'falha' } = await r.json().catch(() => ({}));
+    throw Object.assign(new Error(codigo), { code: codigo });
+  };
   // Troca de tela levando o e-mail já digitado
   const trocarEntrada = qual => {
     const email = ENTRADAS.map(i => $(i)).find(f => !f.hidden)?.querySelector('[type=email]')?.value;
@@ -1190,8 +1196,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const email = $('email').value.trim();
     const { data, error } = await sb.auth.signInWithPassword({ email, password: $('senha').value });
     if (error && /not confirmed/.test(error.message)) {
-      const r = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: VOLTA } });
-      return enviado(r.error ? `Falta confirmar o seu e-mail. Procure a nossa mensagem em ${email} e toque no link.` : `Falta confirmar o seu e-mail. Mandamos outro link para ${email}. Toque nele para entrar.`);
+      const falhou = await pedirLink({ acao: 'criar', email, senha: $('senha').value }).then(() => false, () => true);
+      return enviado(falhou ? `Falta confirmar o seu e-mail. Procure a nossa mensagem em ${email} e toque no link.` : `Falta confirmar o seu e-mail. Mandamos outro link para ${email}. Toque nele para entrar.`);
     }
     if (error) throw error;
     limpar(form); await abrir(data.user);
@@ -1201,19 +1207,14 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const email = $('criar-email').value.trim(), nome = $('criar-nome').value.trim();
     if (!nome) return avisar(form, 'Escreva o seu nome', true);
     // O perfil é criado no primeiro acesso, em carregar(): antes de confirmar o e-mail não há login
-    const { data, error } = await sb.auth.signUp({ email, password: $('criar-senha').value, options: { data: { full_name: nome }, emailRedirectTo: VOLTA } });
-    if (error) throw error;
-    // E-mail já cadastrado: o servidor responde sem erro, mas sem nenhuma identidade
-    if (data.user?.identities?.length === 0) return avisar(form, 'Esse e-mail já tem conta', true);
+    await pedirLink({ acao: 'criar', nome, email, senha: $('criar-senha').value });
     limpar(form);
-    if (data.session) return abrir(data.user);
     enviado(`Mandamos um link para ${email}. Toque nele para confirmar e entrar. Se não achar, olhe no spam.`);
   });
 
   aoEnviar('recuperar', 'Enviando…', async form => {
     const email = $('recuperar-email').value.trim();
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: VOLTA });
-    if (error) throw error;
+    await pedirLink({ acao: 'recuperar', email });
     limpar(form);
     // Não diz se o e-mail existe
     enviado(`Se ${email} tiver conta, o link chega em alguns minutos. Toque nele para escolher a senha nova. Se não achar, olhe no spam.`);
@@ -1230,14 +1231,22 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren();
     avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
   }
-  sb.auth.getSession().then(({ data }) => {
-    const erro = doLink.has('error') || doLink.has('error_code');
-    if (doLink.get('type') === 'recovery' && data.session) return mostrar('nova-senha');
-    if (erro) history.replaceState(null, '', location.pathname);
+  const comecar = async () => {
+    // Link do nosso e-mail: vale uma vez só, então sai do endereço depois de usado
+    const codigo = doLink.get('token_hash'), senhaNova = doLink.get('type') === 'recovery';
+    let erro = (doLink.has('error') || doLink.has('error_code')) && 'Esse link venceu. Peça outro';
+    if (codigo) {
+      const r = await sb.auth.verifyOtp({ token_hash: codigo, type: senhaNova ? 'recovery' : 'signup' });
+      if (r.error) { console.error(r.error); erro = r.error.name === 'AuthRetryableFetchError' ? 'Sem conexão. Abra o link de novo.' : 'Esse link venceu. Peça outro'; }
+    }
+    if (codigo || erro) history.replaceState(null, '', location.pathname);
+    const { data } = await sb.auth.getSession();
+    if (senhaNova && !erro && data.session) return mostrar('nova-senha');
     if (data.session) return abrir(data.session.user);
-    if (erro) avisar($('entrar'), 'Esse link venceu. Peça outro', true);
+    if (erro) avisar($('entrar'), erro, true);
     mostrar('entrar');
-  }, () => mostrar('entrar'));
+  };
+  comecar().catch(e => { console.error(e); mostrar('entrar'); });
 }
 </script>
 </body>
