@@ -128,6 +128,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - **Gastos** = despesas do mês, sem as rejeitadas, as de custo fixo/imposto e o pró-labore, mais a taxa do cartão
    - **Custos fixos** = valor informado; se não houver, a soma das despesas de custo fixo/imposto lançadas no mês (sem a categoria Impostos quando o DAS está informado)
    - **Bolsos**: o que sobrou vai para reserva (10% das vendas), contas (custos fixos + DAS), salário e, por fim, firma
+   - **Atendimentos que faltam** (tela 5) = o que falta vender ÷ valor médio das vendas do mês, arredondado para cima; cada venda conta como um atendimento. Mês ainda sem venda usa a média do mês passado; sem nenhuma venda nos dois meses, a tela pede para anotar uma. Sem salário informado, não calcula
    - **Reserva** (tela 7): "Guardado no mês" é o valor do bolso Reserva; "Já tem" soma o valor inicial e o que foi guardado em cada mês desde `reserva_desde`. Mês sem sobra não guarda nada. A linha em `ajustes_firma` é criada no primeiro acesso, para fixar essa data
 
 8. **Plano e teste grátis** (botão "Plano" na tela 1): a função `situacao_plano()` do banco diz se a pessoa está em teste (14 dias), em dia ou vencida. Quem já tinha conta ganhou 14 dias a partir de 29/12/2026 (`fim_do_teste`). Acabado o teste ou vencida a assinatura, a pessoa vê tudo, mas não lança venda, nota nem horário novo. O banco também recusa (`pode_lancar()`, regras `so_com_plano`), nos dois apps. "Assinar com Pix" chama `/api/asaas`
