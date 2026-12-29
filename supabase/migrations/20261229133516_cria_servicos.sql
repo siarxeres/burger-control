@@ -1,4 +1,3 @@
--- PROPOSTA, ainda NÃO aplicada no banco: depende do ok do dono.
 -- Meus serviços (/novo): tempo, preço e materiais de cada serviço, para calcular quanto cobrar.
 -- Cria uma tabela e três colunas; não altera dado existente.
 -- Para desfazer: drop table public.servicos;

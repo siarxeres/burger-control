@@ -62,7 +62,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 - `/beta` → `public/beta.html` — landing do programa beta com formulário
 - `/pricing` → `public/pricing.html` — o plano de R$ 29, com botão para `/novo`
 - `/admin` → `public/admin.html` — painel administrativo (acesso: https://minhafirma.app/admin — login próprio)
-- `/novo` → `public/novo.html` — telas novas do Minha Firma para prestadores de serviço (9 telas), em construção; usa o mesmo login e banco do app principal, que continua igual em `/`
+- `/novo` → `public/novo.html` — telas novas do Minha Firma para prestadores de serviço (10 telas); usa o mesmo login e banco do app principal, que continua igual em `/`
 - `/obrigado` → `public/obrigado.html` — página de confirmação pós-pagamento (destino do link de retorno do Asaas)
 
 ### Telas internas da SPA (`public/index.html`)
@@ -134,7 +134,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 8. **Plano e teste grátis** (botão "Plano" na tela 1): a função `situacao_plano()` do banco diz se a pessoa está em teste (14 dias), em dia ou vencida. Quem já tinha conta ganhou 14 dias a partir de 29/12/2026 (`fim_do_teste`). Acabado o teste ou vencida a assinatura, a pessoa vê tudo, mas não lança venda, nota nem horário novo. O banco também recusa (`pode_lancar()`, regras `so_com_plano`), nos dois apps. "Assinar com Pix" chama `/api/asaas`
 9. **Contagem da IA**: `/api/claude` registra cada chamada em `uso_ia` (`usar_ia`) antes de gastar e devolve se a IA falhar. Vale para os dois apps: 30 por mês no plano `mei` e no teste; nos planos antigos, leituras + relatórios do plano; sem limite para admin. Passado o limite, o XML ainda é lido, sem separar por categoria
 
-10. **Meus serviços** (Menu, tela 10; **proposta, só no ar depois do ok do dono e da tabela `servicos`**): cada serviço tem tempo, preço cobrado e materiais (quanto custa a embalagem e quantos atendimentos rende). O preço do material fica em `ajustes_firma.insumos` e vale para todos os serviços. Na venda e na agenda, um toque no serviço põe nome e valor. Conta (função `precoDoServico`):
+10. **Meus serviços** (Menu, tela 10; tabela `servicos`, cada pessoa só vê os próprios): cada serviço tem tempo, preço cobrado e materiais (quanto custa a embalagem e quantos atendimentos rende). O preço do material fica em `ajustes_firma.insumos` e vale para todos os serviços. Na venda e na agenda, um toque no serviço põe nome e valor. Conta (função `precoDoServico`):
    - **Hora** = (salário + custos fixos + DAS) ÷ (dias × horas com cliente por dia; 6 enquanto não informar). Sem custo fixo informado, usa o maior entre este mês e o passado
    - **Preço mínimo** = (materiais + hora × tempo) ÷ (1 − taxa do cartão). Com a agenda cheia nesse preço, o lucro real do mês é zero
    - **Sugerido** = o mesmo, deixando também a parte da firma (10%, ajustável), arredondado para cima
