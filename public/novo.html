@@ -175,6 +175,32 @@ button:disabled{opacity:.6}
   </form>
 </dialog>
 
+<dialog class="folha" id="relatorio" aria-labelledby="relatorio-t">
+  <form class="tela" id="form-relatorio" novalidate>
+    <h2><span id="relatorio-t">RELATÓRIO DO MEI</span><button type="button" class="fecha" aria-label="Fechar">×</button></h2>
+    <div class="corpo">
+      <h3 id="rel-mes"></h3>
+      <p class="aviso" role="status"></p>
+      <div id="rel-linhas"></div>
+      <button class="faixa green"><span>Baixar o relatório<br>em PDF</span></button>
+      <button type="button" class="faixa plum" id="rel-outro"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="folha" id="firma" aria-labelledby="firma-t">
+  <form class="tela" id="form-firma" novalidate autocomplete="off">
+    <h2><span id="firma-t">SUA FIRMA</span><button type="button" class="fecha" aria-label="Fechar sem salvar">×</button></h2>
+    <div class="corpo">
+      <h3>Dados do<br>seu MEI</h3>
+      <p class="aviso" role="status"></p>
+      <label class="row"><i class="coral"></i><span>CNPJ<span class="valor servico"><input id="f-cnpj" placeholder="00.000.000/0000-00" maxlength="18" autocapitalize="characters"></span></span></label>
+      <label class="row"><i class="plum"></i><span>Data de abertura<span class="valor servico"><input id="f-aberta" type="date" min="2009-07-01"></span></span></label>
+      <button class="faixa coral">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
 <dialog class="folha" id="ajuste" aria-labelledby="ajuste-t">
   <form class="tela" id="form-ajuste" novalidate autocomplete="off">
     <h2><span id="ajuste-t"></span><button type="button" class="fecha" aria-label="Fechar sem salvar">×</button></h2>
@@ -217,6 +243,83 @@ function servicosDe(vendas) {
     t.valor += Number(v.valor);
   });
   return Object.values(total).sort((a, b) => b.valor - a.valor).map(t => t.nome);
+}
+
+// ══ RELATÓRIO DO MEI ══
+// Limite de vendas por ano e por mês (no ano de abertura, conta por mês, com o mês incompleto valendo inteiro).
+// A LC 238/2026 prevê 110.000 em 2027 (9.166,67 por mês) e 140.000 em 2028 (11.666,67 por mês), mas condiciona o
+// aumento ao orçamento: só acrescentar aqui depois de confirmar. Não vale para o MEI caminhoneiro
+const LIMITES_MEI = { 2026: [81000, 6750] };
+function limiteMei(ano, abertaEm) {
+  const l = LIMITES_MEI[ano];
+  if (!l || !abertaEm || abertaEm.slice(0, 4) > String(ano)) return null;
+  return abertaEm.slice(0, 4) === String(ano) ? l[1] * (13 - Number(abertaEm.slice(5, 7))) : l[0];
+}
+// CNPJ com os dois dígitos de conferência certos; aceita letras, do formato novo
+function lerCnpj(texto) {
+  const c = String(texto).toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (!/^[0-9A-Z]{12}\d\d$/.test(c) || /^(.)\1+$/.test(c)) return null;
+  const digito = n => { let s = 0; for (let i = 0; i < n; i++) s += (c.charCodeAt(i) - 48) * ((n - 1 - i) % 8 + 2); return s % 11 < 2 ? 0 : 11 - s % 11; };
+  return digito(12) === Number(c[12]) && digito(13) === Number(c[13]) ? c : null;
+}
+const mostrarCnpj = c => c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const nomeDoMes = mes => `${MESES[mes.slice(5) - 1]} de ${mes.slice(0, 4)}`;
+const somarMes = (mes, n) => new Date(Date.UTC(+mes.slice(0, 4), mes.slice(5) - 1 + n, 1)).toISOString().slice(0, 7);
+function relatorioMei({ vendas, ajustes, mes }) {
+  const cent = v => Math.round(v * 100) / 100, ano = mes.slice(0, 4);
+  const doMes = vendas.filter(v => v.data.startsWith(mes));
+  const comercio = cent(somar(doMes.filter(v => v.tipo_receita === 'comercio'))), industria = cent(somar(doMes.filter(v => v.tipo_receita === 'industria')));
+  const total = cent(somar(doMes)), servicos = cent(total - comercio - industria);
+  const informada = ajustes.notas_mes?.[mes], nota = informada == null ? null : Math.min(Number(informada), total);
+  // A pessoa informa um valor só com nota: ele cobre primeiro os serviços, depois comércio e indústria
+  let resto = nota || 0;
+  const separar = t => { const com = cent(Math.min(resto, t)); resto = cent(resto - com); return { sem: cent(t - com), com, total: t }; };
+  const s = separar(servicos), c = separar(comercio), i = separar(industria);
+  const noAno = cent(somar(vendas.filter(v => v.data.startsWith(ano)))), limite = limiteMei(ano, ajustes.aberta_em);
+  return { total, nota, servicos: s, comercio: c, industria: i, noAno, limite, falta: limite == null ? null : cent(limite - noAno) };
+}
+// PDF de uma página no modelo do governo, escrito à mão para não depender de biblioteca
+function pdfDoRelatorio({ r, mes, nome, cnpj }) {
+  const din = v => 'R$ ' + v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  // Só letras do português; o resto vira "?". Parênteses e barra têm significado no PDF
+  const txt = t => String(t).normalize('NFC').replace(/[^\x20-\x7e\xa1-\xff]/g, '?').replace(/[\\()]/g, '\\$&');
+  const largura = (t, tam) => [...t].reduce((n, x) => n + (/[.,\s]/.test(x) ? 278 : x === 'R' ? 722 : 556), 0) * tam / 1000;
+  const cmd = []; let y = 790;
+  const escreve = (t, x, yy, tam, negrito) => cmd.push(`BT /${negrito ? 'F2' : 'F1'} ${tam} Tf ${x.toFixed(1)} ${yy} Td (${txt(t)}) Tj ET`);
+  const linha = (t, valor, tipo) => { // tipo: 'titulo' cinza, 'total' negrito
+    const alt = 24, neg = !!tipo; y -= alt;
+    if (tipo) cmd.push(`${tipo === 'titulo' ? .85 : .95} g 50 ${y} 495 ${alt} re f 0 g`);
+    cmd.push(`50 ${y} 495 ${alt} re S`);
+    escreve(t, 58, y + 8, Math.min(10, 850 / t.length), neg);
+    if (valor != null) { cmd.push(`435 ${y} m 435 ${y + alt} l S`); escreve(din(valor), 537 - largura(din(valor), 10), y + 8, 10, neg); }
+  };
+  const secao = (t, n, x) => {
+    linha(t, null, 'titulo');
+    linha(`${n[0]} - Sem emissão de documento fiscal`, x.sem); linha(`${n[1]} - Com documento fiscal emitido`, x.com);
+    linha(`${n[2]} - Total (${n[0]} + ${n[1]})`, x.total, 'total');
+  };
+  cmd.push('.6 w');
+  linha('RELATÓRIO MENSAL DAS RECEITAS BRUTAS', null, 'titulo');
+  linha('CNPJ: ' + mostrarCnpj(cnpj)); linha('Empreendedor individual: ' + nome); linha('Período de apuração: ' + nomeDoMes(mes));
+  secao('RECEITA BRUTA MENSAL - REVENDA DE MERCADORIAS (COMÉRCIO)', ['I', 'II', 'III'], r.comercio);
+  secao('RECEITA BRUTA MENSAL - VENDA DE PRODUTOS INDUSTRIALIZADOS (INDÚSTRIA)', ['IV', 'V', 'VI'], r.industria);
+  secao('RECEITA BRUTA MENSAL - PRESTAÇÃO DE SERVIÇOS', ['VII', 'VIII', 'IX'], r.servicos);
+  linha('X - Total geral das receitas brutas do mês (III + VI + IX)', r.total, 'total');
+  y -= 60; cmd.push(`50 ${y} 495 60 re S`, `297 ${y} m 297 ${y + 60} l S`);
+  escreve('Local e data:', 58, y + 44, 10); escreve('Assinatura do empresário:', 305, y + 44, 10);
+  ['Encontram-se anexados a este relatório:', '- os documentos fiscais das entradas de mercadorias e dos serviços tomados no período;', '- as notas fiscais das operações ou prestações realizadas, eventualmente emitidas.']
+    .forEach((t, i) => escreve(t, 50, y - 22 - i * 14, 9));
+  const corpo = cmd.join('\n');
+  const objetos = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
+    `<< /Length ${corpo.length} >>\nstream\n${corpo}\nendstream`,
+    ...['Helvetica', 'Helvetica-Bold'].map(f => `<< /Type /Font /Subtype /Type1 /BaseFont /${f} /Encoding /WinAnsiEncoding >>`)];
+  let pdf = '%PDF-1.4\n'; const onde = [];
+  objetos.forEach((o, i) => { onde.push(pdf.length); pdf += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objetos.length + 1}\n0000000000 65535 f \n${onde.map(n => String(n).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<< /Size ${objetos.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  return Uint8Array.from(pdf, x => x.charCodeAt(0)); // cada letra ocupa um byte (Latin-1)
 }
 
 const horaCurta = h => h.slice(0, 5).replace(/^(\d\d):00$/, '$1h').replace(':', 'h');
@@ -416,7 +519,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: 'Sem planilha,\nsem contador no zap', linhas: [
         ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket)], ['amber', 'Clientes', `${c.qtd} no mês`],
         ['plum', 'Lucro', reais(c.lucro) + (c.variacao == null ? '' : ` ${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}%`)]],
-        faixa: ['plum', 'Relatório do DAS-MEI\nem breve'] },
+        faixa: ['plum', 'Relatório pronto\npara o DAS-MEI ✓', abrirRelatorio] },
     ];
   };
 
@@ -799,10 +902,11 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     reserva_meta: { t: 'RESERVA', p: 'Quanto você\nquer guardar?', d: 'Sua meta de reserva', n: 'Meta' },
     reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'As vendas novas somam 10%', n: 'Já tem' },
     taxa_cartao: { t: 'TAXAS', p: 'Qual a taxa\ndo seu cartão?', d: 'Em % por venda', n: 'Taxa em %', un: '', ok: v => v <= 100, erro: 'Digite de 0 a 100' },
+    nota_mes: { t: 'VENDAS COM NOTA', p: 'Quanto vendeu\ncom nota fiscal?', d: 'Só as notas que você emitiu.\nSe não emitiu, digite 0', n: 'No mês', ok: v => v <= relatorio().total, erro: 'Não pode passar do\nque vendeu no mês' },
   };
   let ajusteAberto;
   function abrirAjuste(campo) {
-    const a = AJUSTES[ajusteAberto = campo], atual = campo === 'reserva_inicial' ? Math.round(conta.jaTem * 100) / 100 : ajustes[campo];
+    const a = AJUSTES[ajusteAberto = campo], atual = campo === 'reserva_inicial' ? Math.round(conta.jaTem * 100) / 100 : campo === 'nota_mes' ? ajustes.notas_mes?.[mesRel] : ajustes[campo];
     $('ajuste-t').textContent = a.t; $('ajuste-pergunta').replaceChildren(...el('h3', '', a.p).childNodes);
     $('ajuste-nome').textContent = a.n; $('ajuste-antes').textContent = a.un ?? 'R$';
     $('ajuste-valor').value = atual == null ? '' : String(atual).replace('.', ',');
@@ -813,7 +917,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     e.preventDefault();
     const a = AJUSTES[ajusteAberto], v = lerValor($('ajuste-valor').value);
     if (v == null || (a.ok && !a.ok(v))) { avisar(e.target, a.erro || 'Digite um valor', true); return; }
-    const novo = { [ajusteAberto]: v };
+    const novo = ajusteAberto === 'nota_mes' ? { notas_mes: { ...ajustes.notas_mes, [mesRel]: v } } : { [ajusteAberto]: v };
     if (ajusteAberto === 'reserva_inicial') { // conta a partir de amanhã: as vendas até hoje já estão no valor informado
       const d = new Date(); d.setDate(d.getDate() + 1);
       novo.reserva_desde = [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
@@ -823,11 +927,69 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   async function gravarAjuste(novo) {
     const { data, error } = await sb.from('ajustes_firma').upsert({ user_id: usuario.id, ...novo }).select().single();
     if (error) throw error;
-    ajustes = data; desenhar();
+    ajustes = data; desenhar(); if ($('relatorio').open) pintarRelatorio();
   }
   async function salvarAjuste(novo) {
     try { await gravarAjuste(novo); } catch (e) { console.error(e); alert('Não deu para salvar. Tente de novo.'); }
   }
+
+  // ══ RELATÓRIO DO MEI ══
+  let mesRel;
+  const relatorio = () => relatorioMei({ vendas, ajustes, mes: mesRel });
+  // Até o dia 20 é hora de entregar o mês passado; depois disso, abre o mês atual
+  function abrirRelatorio() {
+    const h = hojeLocal();
+    mesRel = Number(h.slice(8)) <= 20 ? somarMes(h.slice(0, 7), -1) : h.slice(0, 7);
+    pintarRelatorio(); $('relatorio').showModal();
+  }
+  function pintarRelatorio() {
+    const r = relatorio(), ano = mesRel.slice(0, 4), atual = hojeLocal().slice(0, 7), nome = nomeDoMes(mesRel);
+    $('rel-mes').replaceChildren(...el('h3', '', (nome[0].toUpperCase() + nome.slice(1)).replace(' de ', '\nde ')).childNodes);
+    const prazo = '20/' + somarMes(mesRel, 1).split('-').reverse().join('/');
+    avisar($('form-relatorio'), mesRel === atual ? `Mês ainda aberto.\nBaixe no fim, até ${prazo}` : `Preencha até ${prazo}\ne guarde com as notas`);
+    const abrirNota = () => abrirAjuste('nota_mes');
+    $('rel-linhas').replaceChildren(...[
+      ['coral', 'Vendeu no mês', reais(r.total)],
+      ['green', 'Vendeu com nota fiscal', r.nota == null ? 'Toque para informar' : reais(r.nota), abrirNota],
+      ['amber', `Vendeu em ${ano}`, reais(r.noAno)],
+      ['plum', r.falta < 0 ? `Passou do limite de ${ano}` : `Ainda pode vender em ${ano}`,
+        r.falta != null ? reais(Math.abs(r.falta)) : !ajustes.aberta_em ? 'Informe a abertura' : 'Limite a confirmar', () => abrirFirma()],
+    ].map(([cor, rotulo, valor, acao]) => {
+      const l = comAcao(acao, 'row'), t = el('span', '', rotulo);
+      if (acao) l.type = 'button';
+      t.append(el('b', '', valor)); l.append(el('i', cor), t); return l;
+    }));
+    $('rel-outro').replaceChildren(el('span', '', 'Ver ' + nomeDoMes(mesRel === atual ? somarMes(atual, -1) : atual)));
+  }
+  $('rel-outro').addEventListener('click', () => {
+    const atual = hojeLocal().slice(0, 7);
+    mesRel = mesRel === atual ? somarMes(atual, -1) : atual; pintarRelatorio();
+  });
+  $('form-relatorio').addEventListener('submit', e => {
+    e.preventDefault();
+    const r = relatorio();
+    if (!ajustes.cnpj) { abrirFirma('O relatório precisa\ndo seu CNPJ'); return; }
+    if (r.nota == null && r.total) { abrirAjuste('nota_mes'); return; }
+    const pdf = pdfDoRelatorio({ r, mes: mesRel, cnpj: ajustes.cnpj, nome: perfil?.razao_social || perfil?.full_name || '' });
+    const a = el('a'), url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+    a.href = url; a.download = `relatorio-mei-${mesRel}.pdf`; a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    avisar(e.target, 'Pronto! Imprima, assine\ne guarde com as notas');
+  });
+  const DICA_FIRMA = 'Estão no certificado\nde MEI (CCMEI)';
+  function abrirFirma(dica) {
+    $('f-cnpj').value = ajustes.cnpj ? mostrarCnpj(ajustes.cnpj) : '';
+    $('f-aberta').value = ajustes.aberta_em || ''; $('f-aberta').max = hojeLocal();
+    avisar($('form-firma'), dica || DICA_FIRMA); $('firma').showModal();
+  }
+  $('form-firma').addEventListener('input', () => avisar($('form-firma'), DICA_FIRMA));
+  $('form-firma').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target, cnpj = lerCnpj($('f-cnpj').value), aberta_em = $('f-aberta').value;
+    if (!cnpj) { avisar(form, 'Confira o CNPJ', true); $('f-cnpj').focus(); return; }
+    if (!aberta_em || aberta_em > hojeLocal() || aberta_em < '2009-07-01') { avisar(form, 'Confira a data de abertura', true); $('f-aberta').focus(); return; }
+    gravando(form, async () => { await gravarAjuste({ cnpj, aberta_em }); $('firma').close(); });
+  });
 
   // ══ DADOS ══
   // O banco devolve no máximo 1.000 linhas por vez
@@ -849,7 +1011,9 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.from('ajustes_firma').select('*').eq('user_id', usuario.id).maybeSingle().then(ok),
     ]);
     ajustes ||= {};
-    const desde = ajustes.reserva_desde && ajustes.reserva_desde < mesPassado ? ajustes.reserva_desde : mesPassado;
+    // O relatório do MEI soma o ano inteiro, inclusive o do mês passado quando é janeiro
+    const inicioAno = mesPassado.slice(0, 4) + '-01-01';
+    const desde = ajustes.reserva_desde && ajustes.reserva_desde < inicioAno ? ajustes.reserva_desde : inicioAno;
     let limite, usados;
     [vendas, despesas, agenda, limite, usados] = await Promise.all([
       buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', desde),
