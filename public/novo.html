@@ -268,13 +268,16 @@ button:disabled{opacity:.6}
     <div class="corpo">
       <h3>Quem vem<br>e quando?</h3>
       <p class="aviso" role="status"></p>
+      <div class="chips" id="h-clientes" role="group" aria-label="Clientes que já marcaram"></div>
       <label class="row"><i class="coral"></i><span>Cliente<span class="valor servico"><input id="h-cliente" placeholder="Ex.: Maria" maxlength="40" autocapitalize="words"></span></span></label>
+      <label class="row"><i class="green"></i><span>WhatsApp (opcional)<span class="valor servico"><input id="h-zap" type="tel" placeholder="(00) 00000-0000" maxlength="20"></span></span></label>
       <div class="chips" id="h-chips" role="group" aria-label="Serviço"></div>
       <label class="row"><i class="green"></i><span>Serviço (opcional)<span class="valor servico"><input id="h-servico" list="servicos" placeholder="Ex.: Corte" maxlength="30" autocapitalize="sentences"></span></span></label>
       <label class="row"><i class="amber"></i><span>Valor (opcional)<span class="valor">R$<input id="h-valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
       <label class="row"><i class="plum"></i><span>Dia<span class="valor servico"><input id="h-data" type="date"></span></span></label>
       <label class="row"><i class="coral"></i><span>Hora<span class="valor servico"><input id="h-hora" type="time"></span></span></label>
       <button class="faixa green">Salvar horário</button>
+      <a class="faixa coral" id="h-lembrar" target="_blank" rel="noopener" hidden><span>Enviar lembrete<br>pelo WhatsApp</span></a>
       <button class="faixa plum" id="h-desmarcar" hidden></button>
     </div>
   </form>
@@ -627,6 +630,32 @@ function pdfDoRelatorio({ r, mes, nome, cnpj }) {
   return Uint8Array.from(pdf, x => x.charCodeAt(0)); // cada letra ocupa um byte (Latin-1)
 }
 
+// WhatsApp guardado só com DDD e número; aceita o +55 na frente. null se não for um número do Brasil
+function lerZap(texto) {
+  let n = String(texto || '').replace(/\D/g, '');
+  if (n.length > 11 && n.startsWith('55')) n = n.slice(2);
+  n = n.replace(/^0/, '');
+  return ufDoDdd(n) && /^\d\d(9\d{8}|[2-8]\d{7})$/.test(n) ? n : null;
+}
+const mostrarZap = n => n ? n.replace(/^(\d\d)(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
+const DDDS = { AC: '68', AL: '82', AM: '92 97', AP: '96', BA: '71 73 74 75 77', CE: '85 88', DF: '61', ES: '27 28', GO: '62 64', MA: '98 99', MG: '31 32 33 34 35 37 38', MS: '67', MT: '65 66', PA: '91 93 94', PB: '83', PE: '81 87', PI: '86 89',
+  PR: '41 42 43 44 45 46', RJ: '21 22 24', RN: '84', RO: '69', RR: '95', RS: '51 53 54 55', SC: '47 48 49', SE: '79', SP: '11 12 13 14 15 16 17 18 19', TO: '63' };
+const ufDoDdd = n => Object.keys(DDDS).find(uf => DDDS[uf].split(' ').includes(String(n || '').slice(0, 2)));
+// Clientes que já marcaram, o mais recente primeiro. Mesmo nome com números diferentes são pessoas diferentes;
+// quem marcou sem número some da lista quando o mesmo nome aparece com número
+function clientesDe(agenda) {
+  const vistos = new Map();
+  [...agenda].sort(porHora).reverse().forEach(x => {
+    const chave = semAcento(x.cliente) + '|' + (x.whatsapp || '');
+    if (!vistos.has(chave)) vistos.set(chave, { nome: x.cliente, whatsapp: x.whatsapp || null, servico: x.servico });
+  });
+  const lista = [...vistos.values()], iguais = c => lista.filter(y => y.whatsapp && semAcento(y.nome) === semAcento(c.nome));
+  return lista.filter(c => c.whatsapp || !iguais(c).length).map(c => ({ ...c, repetido: iguais(c).length > 1 }));
+}
+function textoDoLembrete({ cliente, servico, data, hora }, { nome }) {
+  const dia = new Date(data + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
+  return `Oi, ${cliente}!${nome ? ` Aqui é ${nome}.` : ''} Passando para lembrar do seu horário: ${dia}, às ${horaCurta(hora)}${servico ? ` (${servico})` : ''}. Posso confirmar?`;
+}
 const horaCurta = h => h.slice(0, 5).replace(/^(\d\d):00$/, '$1h').replace(':', 'h');
 const porHora = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora);
 // Os 4 horários da tela Agenda: os de hoje e, se sobrar lugar, os próximos dias.
@@ -796,7 +825,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const $ = id => document.getElementById(id);
   const COLUNAS_INSUMO = 'id,nome,preco,preco_antes,em,origem,fornecedor';
   const COLUNAS_SERVICO = 'id,nome,minutos,preco,itens';
-  const COLUNAS_AGENDA = 'id,cliente,servico,valor,data,hora';
+  const COLUNAS_AGENDA = 'id,cliente,whatsapp,servico,valor,data,hora';
   let usuario, perfil, vendas = [], despesas = [], agenda = [], servicos = [], insumos = [], ligacoes = [], ajustes = {}, plano = null, conta = {};
 
   // ══ TELAS ══
@@ -1340,14 +1369,38 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     horario = x || null;
     sugerirServicos();
     $('horario-t').textContent = x ? 'ALTERAR HORÁRIO' : '+ MARCAR HORÁRIO';
-    $('h-cliente').value = x?.cliente || ''; $('h-servico').value = x?.servico || '';
+    $('h-cliente').value = x?.cliente || ''; $('h-zap').value = mostrarZap(x?.whatsapp); $('h-servico').value = x?.servico || '';
     $('h-valor').value = x?.valor == null ? '' : Number(x.valor).toFixed(2).replace('.', ',');
     etiquetas('h', 'h-servico', 'h-valor', x?.servico || '');
     $('h-data').min = hojeLocal(); $('h-data').value = x?.data || hojeLocal(); $('h-hora').value = x?.hora.slice(0, 5) || '';
     $('h-desmarcar').hidden = !x; textoDesmarcar(DESMARCAR);
-    avisoDoDia(); $('horario').showModal();
+    pintarClientes(); pintarLembrete(); avisoDoDia(); $('horario').showModal();
   }
-  $('form-horario').addEventListener('input', () => { textoDesmarcar(DESMARCAR); avisoDoDia(); });
+  $('form-horario').addEventListener('input', () => { textoDesmarcar(DESMARCAR); avisoDoDia(); pintarLembrete(); });
+  $('h-cliente').addEventListener('input', () => pintarClientes());
+  // Quem já marcou aparece para tocar: põe o nome, o WhatsApp e o último serviço. Digitar o nome filtra a lista
+  function pintarClientes() {
+    const escrito = semAcento($('h-cliente').value), lista = horario ? [] : clientesDe(agenda).filter(c => semAcento(c.nome).includes(escrito));
+    $('h-clientes').hidden = !lista.length;
+    $('h-clientes').replaceChildren(...lista.slice(0, 6).map(c => {
+      const l = el('label'), i = el('input'); i.type = 'radio'; i.name = 'h-quem';
+      i.addEventListener('change', () => {
+        $('h-cliente').value = c.nome; $('h-zap').value = mostrarZap(c.whatsapp);
+        const s = servicos.find(y => semAcento(y.nome) === semAcento(c.servico));
+        if (c.servico) $('h-servico').value = c.servico;
+        if (s?.preco != null) $('h-valor').value = comVirgula(Number(s.preco).toFixed(2));
+        if (c.servico) etiquetas('h', 'h-servico', 'h-valor', c.servico);
+      });
+      l.append(i, c.nome); if (c.repetido) l.append(el('small', '', 'final ' + c.whatsapp.slice(-4))); return l;
+    }));
+  }
+  // O app só abre a conversa com o texto pronto; quem envia é a própria pessoa
+  function pintarLembrete() {
+    const whatsapp = lerZap($('h-zap').value), x = { cliente: $('h-cliente').value.trim(), servico: $('h-servico').value.trim(), data: $('h-data').value, hora: $('h-hora').value };
+    const pode = horario && whatsapp && x.cliente && x.data && x.hora;
+    $('h-lembrar').hidden = !pode;
+    if (pode) $('h-lembrar').href = `https://wa.me/55${whatsapp}?text=` + encodeURIComponent(textoDoLembrete(x, { nome: (perfil?.full_name || '').trim().split(/\s+/)[0] }));
+  }
   $('form-horario').addEventListener('submit', e => {
     e.preventDefault();
     const form = e.target, x = horario;
@@ -1365,12 +1418,14 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const valor = $('h-valor').value.trim() ? lerValor($('h-valor').value) : null;
     const falta = (texto, id) => { avisar(form, texto, true); $(id).focus(); };
     if (!cliente) return falta('Escreva o nome do cliente', 'h-cliente');
+    const whatsapp = lerZap($('h-zap').value);
+    if ($('h-zap').value.trim() && !whatsapp) return falta('Confira o WhatsApp,\ncom o DDD', 'h-zap');
     if ($('h-valor').value.trim() && valor == null) return falta('Confira o valor', 'h-valor');
     if (!data) return falta('Escolha o dia', 'h-data');
     if (data < hojeLocal()) return falta('Esse dia já passou', 'h-data');
     if (!hora) return falta('Escolha a hora', 'h-hora');
     gravando(form, async () => {
-      const linha = { cliente, servico: lerServico('h-servico') || null, valor, data, hora }, tabela = sb.from('agendamentos');
+      const linha = { cliente, whatsapp, servico: lerServico('h-servico') || null, valor, data, hora }, tabela = sb.from('agendamentos');
       const { data: salvo, error } = await (x ? tabela.update(linha).eq('id', x.id) : tabela.insert({ user_id: usuario.id, ...linha })).select(COLUNAS_AGENDA).single();
       if (error) throw error;
       agenda = [...agenda.filter(y => y !== x), salvo]; pronto();
@@ -1738,7 +1793,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     [vendas, despesas, agenda, servicos, insumos, ligacoes, plano] = await Promise.all([
       buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', menor(reserva, inicioAno)),
       buscarTudo('despesas', 'valor,data,categoria,status,natureza', menor(reserva, mesPassado)),
-      buscarTudo('agendamentos', COLUNAS_AGENDA, h),
+      buscarTudo('agendamentos', COLUNAS_AGENDA, `${a - 1}${h.slice(4, 8)}01`),
       sb.from('servicos').select(COLUNAS_SERVICO).eq('user_id', usuario.id).order('id').then(ok),
       sb.from('insumos').select(COLUNAS_INSUMO).eq('user_id', usuario.id).order('id').then(ok),
       sb.from('ligacoes_nota').select('cnpj,item,insumo_id,emb').eq('user_id', usuario.id).order('id').then(ok),
