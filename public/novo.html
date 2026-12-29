@@ -1099,13 +1099,14 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
           : c.passou ? ['green', 'Daqui pra frente\né lucro'] : ['amber', 'Ainda falta vender\npara ter lucro'] },
       { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: c.sobrou < 0 ? 'Este mês os gastos\npassaram das vendas' : 'Nada de misturar\ncasa e firma', linhas: [
         ['coral', 'Firma (o que sobrar)', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas), null, metaDoBolso('contas')],
-        ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva', metaDoBolso('reserva')],
+        ['green', 'Reserva (10% das vendas)', reais(c.bolsos.reserva), '#reserva', metaDoBolso('reserva')],
         c.salario == null ? ['plum', 'Seu salário', 'Defina o valor', '#salario'] : ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario', metaDoBolso('salario')]],
         // Sem sobra não há o que separar: diz quanto falta vender, para o zero não parecer erro
         faixa: c.sobrou > 0 ? ['plum', 'O app refaz a conta\na cada venda'] : ['amber', c.sobrou < 0 ? `Venda mais de ${reais(-c.sobrou)}\npara começar a encher` : 'Anote uma venda para\ncomeçar a encher', '#vendas'] },
-      { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% das vendas,\nse sobrar dinheiro', linhas: [
-        ['green', 'Guardado no mês', reais(c.guardado)], ['amber', 'Meta', reais(c.meta), () => abrirAjuste('reserva_meta')],
-        ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam', reais(c.faltaReserva)]],
+      { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', // O mesmo "R$ 0 de R$ 5" do bolso, e de onde sai o R$ 5
+        sub: !c.vendeu ? '10% das vendas,\nse sobrar dinheiro' : `10% dos ${reais(c.vendeu)} que vendeu.\n${c.sobrou > 0 ? 'Sai do que sobra no mês' : 'Este mês ainda não sobrou'}`, linhas: [
+        ['green', 'Guardado no mês', reais(c.guardado), null, metaDoBolso('reserva')], ['amber', 'Meta total', reais(c.meta), () => abrirAjuste('reserva_meta')],
+        ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam para a meta total', reais(c.faltaReserva)]],
         faixa: c.meta ? ['green', `${c.pctReserva}% da meta`] : ['amber', 'Informe sua meta', () => abrirAjuste('reserva_meta')] },
       { id: 'salario', rotulo: '8 · PRÓ-LABORE + DAS', titulo: 'Seu salário,\nvocê calibra', sub: 'Quanto quer ganhar\npor dia?', linhas: [
         ['coral', 'Por dia', reais(ajustes.salario_dia), () => abrirAjuste('salario_dia')],
