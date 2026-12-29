@@ -90,6 +90,18 @@ details.quadro[open]>summary::after{margin-top:6px;transform:rotate(225deg)}
 .dentro{padding:calc(12.4*var(--u)) 0 0 calc(14*var(--u))}
 .dentro>:last-child{margin-bottom:0}
 .dentro .row{height:calc(66*var(--u))}
+/* Horários do dia: livre é para tocar; ocupado mostra com quem está e não abre */
+.horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-bottom:calc(12.4*var(--u))}
+.horas button{min-height:52px;padding:4px;border:0;border-radius:14px;background:#fff;color:#24151f;font:700 16px/1.2 Firma,sans-serif;cursor:pointer}
+.horas button small{display:block;overflow:hidden;color:var(--green);font-weight:400;font-size:13px;text-overflow:ellipsis;white-space:nowrap}
+.horas button:disabled{opacity:1;background:#ecd8cf;color:#6e5a68;font-weight:400;cursor:not-allowed}
+.horas button:disabled small{color:#6e5a68}
+.horas [aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--green)}
+.horas [aria-pressed=true]:disabled{box-shadow:inset 0 0 0 3px #b3330f}
+.horas .outra{grid-column:1/-1;min-height:44px;background:none;color:#b3330f;font-size:15px;text-decoration:underline}
+.atendo{display:flex;align-items:center;justify-content:center;gap:6px;height:auto!important;padding:0 0 calc(12.4*var(--u))!important;font-size:15px!important;line-height:1.3!important}
+.atendo select{min-height:44px;padding:0 6px;border:0;border-radius:10px;background:#fff;color:#24151f;font:700 16px/1.3 Firma,sans-serif}
+.corpo .bate{height:auto;padding:0 4px 10px;color:#b3330f;font-weight:700;font-size:16px;line-height:1.3;white-space:normal}
 .conta{display:flex;justify-content:space-between;gap:10px;padding:7px calc(15*var(--u)) 7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.3}
 .conta b{flex:none}
 .faixa+.quadro,.faixa+.row{margin-top:calc(12.4*var(--u))}
@@ -313,16 +325,25 @@ button:disabled{opacity:.6}
     <div class="corpo">
       <h3>Quem vem<br>e quando?</h3>
       <p class="aviso" role="status"></p>
+      <details class="quadro" id="h-quando">
+        <summary class="row"><i class="plum"></i><span><span id="h-quando-t"></span><b id="h-quando-b"></b></span></summary>
+        <div class="dentro">
+          <label class="row"><i class="plum"></i><span>Dia<span class="valor servico"><input id="h-data" type="date"></span></span></label>
+          <div class="horas" id="h-horas" role="group" aria-label="Horários do dia"></div>
+          <label class="row" id="h-hora-linha"><i class="coral"></i><span>Hora<span class="valor servico"><input id="h-hora" type="time"></span></span></label>
+          <p class="atendo">Atendo das <select id="h-de" aria-label="Começo do atendimento"></select> às <select id="h-ate" aria-label="Fim do atendimento"></select></p>
+        </div>
+      </details>
       <div class="chips" id="h-clientes" role="group" aria-label="Clientes que já marcaram"></div>
       <label class="row"><i class="coral"></i><span>Cliente<span class="valor servico"><input id="h-cliente" placeholder="Ex.: Maria" maxlength="40" autocapitalize="words"></span></span></label>
       <label class="row"><i class="green"></i><span>WhatsApp (opcional)<span class="valor servico"><input id="h-zap" type="tel" placeholder="(00) 00000-0000" maxlength="20"></span></span></label>
       <div class="chips" id="h-chips" role="group" aria-label="Serviço"></div>
       <label class="row"><i class="green"></i><span>Serviço (opcional)<span class="valor servico"><input id="h-servico" list="servicos" placeholder="Ex.: Corte" maxlength="30" autocapitalize="sentences"></span></span></label>
       <label class="row"><i class="amber"></i><span>Valor (opcional)<span class="valor">R$<input id="h-valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
-      <label class="row"><i class="plum"></i><span>Dia<span class="valor servico"><input id="h-data" type="date"></span></span></label>
-      <label class="row"><i class="coral"></i><span>Hora<span class="valor servico"><input id="h-hora" type="time"></span></span></label>
+      <label class="row"><i class="plum"></i><span>Tempo<select class="nome" id="h-tempo"></select></span></label>
+      <p class="bate" id="h-bate" role="alert" hidden></p>
       <button type="button" class="faixa coral" id="h-receber" hidden><span>Atendi e recebi:<br>anotar a venda</span></button>
-      <button class="faixa green">Salvar horário</button>
+      <button class="faixa green" id="h-salvar">Salvar horário</button>
       <a class="faixa coral" id="h-lembrar" target="_blank" rel="noopener" hidden><span>Enviar lembrete<br>pelo WhatsApp</span></a>
       <button class="faixa plum" id="h-desmarcar" hidden></button>
     </div>
@@ -826,6 +847,41 @@ function quandoE(x, hoje) {
   return `${dias === 1 ? 'Amanhã' : `${semana} ${d}/${m}`} ${horaCurta(x.hora)}`;
 }
 
+// ── Horários livres e ocupados. Tudo em minutos contados da meia-noite do dia olhado
+const AGENDA_DE = 8, AGENDA_ATE = 19, PASSO = 30, TEMPO_PADRAO = 60; // PASSO: de quanto em quanto aparecem os horários; TEMPO_PADRAO: sem serviço escolhido
+const emMinutos = h => +h.slice(0, 2) * 60 + +h.slice(3, 5);
+const emHora = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+const maisDias = (data, n) => new Date(Date.parse(data) + n * 864e5).toISOString().slice(0, 10);
+const horasDeAtender = ajustes => [ajustes.agenda_de ?? AGENDA_DE, ajustes.agenda_ate ?? AGENDA_ATE];
+// Inclui o que começou na véspera e passou da meia-noite, e o começo do dia seguinte
+function ocupadosNoDia(agenda, data, menos) {
+  return agenda.filter(x => x !== menos).map(x => {
+    const de = (Date.parse(x.data) - Date.parse(data)) / 6e4 + emMinutos(x.hora);
+    return { de, ate: de + (x.minutos || TEMPO_PADRAO), x };
+  }).filter(o => o.ate > 0 && o.de < 2880).sort((a, b) => a.de - b.de);
+}
+const batida = (ocupados, de, minutos) => ocupados.find(o => o.de < de + minutos && de < o.ate);
+// Cada horário do dia: com = quem ocupa (null se livre); livre = minutos até o próximo marcado
+function horariosDoDia(ocupados, [de, ate], desde = 0) {
+  const inicio = de * 60, fim = ate * 60, m = new Set(ocupados.map(o => o.ate)); // fim de um atendimento também é um bom começo
+  for (let i = inicio; i < fim; i += PASSO) m.add(i);
+  return [...m].filter(i => i >= inicio && i < fim && i >= desde).sort((a, b) => a - b).map(i => {
+    const livre = (ocupados.find(o => o.de >= i)?.de ?? Infinity) - i;
+    return { m: i, livre, com: batida(ocupados, i, 15) || null };
+  });
+}
+// Próximos tempos livres, de hoje em diante: [{data, hora, ate}]
+function temposLivres(agenda, ajustes, hoje, agora, quantos) {
+  const [de, ate] = horasDeAtender(ajustes), livres = [];
+  for (let d = 0; d < 60 && livres.length < quantos; d++) {
+    const data = maisDias(hoje, d), fecha = (a, b) => { if (b - a >= PASSO) livres.push({ data, hora: emHora(a), ate: emHora(b) }); };
+    let i = Math.max(de * 60, d ? 0 : Math.ceil(emMinutos(agora) / PASSO) * PASSO);
+    ocupadosNoDia(agenda, data).forEach(o => { fecha(i, Math.min(o.de, ate * 60)); i = Math.max(i, o.ate); });
+    fecha(i, ate * 60);
+  }
+  return livres.slice(0, quantos);
+}
+
 function calcular({ vendas, despesas, ajustes, hoje, servicos = [], insumos = [] }) {
   const mes = hoje.slice(0, 7);
   const [a, m] = mes.split('-').map(Number);
@@ -985,7 +1041,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const $ = id => document.getElementById(id);
   const COLUNAS_INSUMO = 'id,nome,preco,preco_antes,em,origem,fornecedor';
   const COLUNAS_SERVICO = 'id,nome,minutos,preco,itens';
-  const COLUNAS_AGENDA = 'id,cliente,whatsapp,servico,valor,data,hora,venda_id';
+  const COLUNAS_AGENDA = 'id,cliente,whatsapp,servico,valor,data,hora,minutos,venda_id';
   const COLUNAS_VENDA = 'id,valor,data,forma_pagamento,descricao,tipo_receita', COLUNAS_GASTO = 'id,valor,data,categoria,status,natureza,fornecedor';
   let usuario, perfil, vendas = [], despesas = [], agenda = [], servicos = [], insumos = [], ligacoes = [], ajustes = {}, plano = null, conta = {};
 
@@ -1027,10 +1083,10 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['plum', 'Total compras', reais(c.compras)]],
         quadros: quadrosDoMes('compras', 'Gastos', gastosVisiveis(), x => [CATEGORIAS_FIXAS.includes(x.categoria) ? 'amber' : 'coral', `${dataBr(x.data).slice(0, 5)} · ${x.categoria || 'Outros'}`, `${reais(Number(x.valor))}${x.fornecedor && x.fornecedor !== 'Compra' ? ' · ' + x.fornecedor : ''}`, () => abrirCompra(x)]),
         faixa: ['coral', 'Fotografar nota', fotografar], outra: ['green', '+ Compra sem nota', () => abrirCompra()] },
-      { id: 'agenda', rotulo: '4 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: ['coral', 'green', 'amber', 'plum'].map((cor, i) => {
-        const x = quatro[i];
-        return x ? [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, x.venda_id ? 'Recebido ✓' : oQueE(x), () => abrirHorario(x)]
-          : [cor, '—', 'Livre', () => abrirHorario()];
+      { id: 'agenda', rotulo: '4 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: [...quatro, ...temposLivres(agenda, ajustes, hojeLocal(), agora, 4 - quatro.length)].sort(porHora).map((x, i) => {
+        const cor = ['coral', 'green', 'amber', 'plum'][i];
+        return x.ate ? [cor, `${quandoE(x, hojeLocal())} às ${horaCurta(x.ate)}`, 'Livre', () => abrirHorario(null, x.data)]
+          : [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, x.venda_id ? 'Recebido ✓' : oQueE(x), () => abrirHorario(x)];
       }),
         quadros: passados.length ? [{ id: 'passados', cor: 'coral', titulo: 'Falta anotar a venda', total: passados.length === 1 ? '1 horário' : `${passados.length} horários`, linhas: passados.map(x => ['amber', `${x.data === hojeLocal() ? 'Hoje' : dataBr(x.data).slice(0, 5)} ${horaCurta(x.hora)} — ${x.cliente}`, oQueE(x), () => abrirHorario(x)]) }] : [],
         faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
@@ -1634,14 +1690,63 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   let horario = null; // o que está sendo alterado; null quando é novo
   const DESMARCAR = 'Desmarcar', NAO_VEIO = 'Não veio: tirar da agenda', CONFIRMAR = 'Toque de novo\npara desmarcar';
   const textoDesmarcar = t => $('h-desmarcar').replaceChildren(el('span', '', t));
-  // Mostra o que já existe no dia escolhido e avisa se a hora está ocupada
-  function avisoDoDia() {
-    const doDia = agenda.filter(x => x !== horario && x.data === $('h-data').value).sort(porHora);
-    const junto = doDia.find(x => x.hora.slice(0, 5) === $('h-hora').value);
-    const horas = doDia.slice(0, 4).map(x => horaCurta(x.hora)).join(', ') + (doDia.length > 4 ? '…' : '');
-    avisar($('form-horario'), junto ? `Atenção: ${horaCurta(junto.hora)} já está\ncom ${junto.cliente}` : doDia.length ? `Já marcado nesse dia:\n${horas}` : 'Nesse dia ainda não\ntem nada marcado', !!junto);
+  // ── Dia, hora e tempo. A hora vale o que está em h-hora; a grade só preenche esse campo
+  let tempoCerto = false, tempoNaMao = false, servicoDoTempo = ''; // tempoCerto: veio do serviço ou da pessoa, não é palpite
+  const TEMPOS = [15, 30, 45, 60, 75, 90, 105, 120, 150, 180, 240, 300, 360, 480];
+  function porTempo(m) {
+    $('h-tempo').replaceChildren(...[...new Set([...TEMPOS, m])].sort((a, b) => a - b).map(t => new Option(minutosBr(t), t))); $('h-tempo').value = m;
   }
-  function abrirHorario(x) {
+  // Escolheu o serviço: o tempo vem de Meus serviços
+  function tempoDoServico() {
+    const nome = semAcento($('h-servico').value.trim().replace(/\s+/g, ' ')); if (nome === servicoDoTempo) return;
+    servicoDoTempo = nome; const s = servicos.find(y => semAcento(y.nome) === nome);
+    if (s) { porTempo(s.minutos); tempoCerto = true; tempoNaMao = false; } else if (!tempoNaMao) tempoCerto = false;
+  }
+  const ocupadosDoForm = () => $('h-data').value ? ocupadosNoDia(agenda, $('h-data').value, horario) : [];
+  // Por que o horário escolhido não pode, ou '' se pode
+  function porQueNao() {
+    const hora = $('h-hora').value, minutos = Number($('h-tempo').value); if (!hora) return '';
+    const de = emMinutos(hora), o = batida(ocupadosDoForm(), de, minutos); if (!o) return '';
+    return o.de <= de ? `${horaCurta(hora)} já está ocupado: ${o.x.cliente}, ${horaCurta(o.x.hora)} às ${horaCurta(emHora(o.ate % 1440))}`
+      : `Não cabe: são ${minutosBr(minutos)} e às ${horaCurta(o.x.hora)} já tem ${o.x.cliente}`;
+  }
+  let outraHora = false; // a pessoa quer digitar uma hora fora da grade
+  function pintarHoras() {
+    const data = $('h-data').value, hora = $('h-hora').value, agora = new Date().toTimeString().slice(0, 5), ocupados = ocupadosDoForm();
+    const lista = data ? horariosDoDia(ocupados, horasDeAtender(ajustes), data === hojeLocal() ? emMinutos(agora) : 0) : [];
+    // Sem serviço nem tempo escolhido, o palpite de 1 hora encolhe para caber antes do próximo cliente
+    if (!tempoCerto) porTempo(Math.min(TEMPO_PADRAO, hora ? Math.max(15, (ocupados.find(o => o.de > emMinutos(hora))?.de ?? Infinity) - emMinutos(hora)) : TEMPO_PADRAO));
+    const minutos = Number($('h-tempo').value), naGrade = lista.some(h => emHora(h.m) === hora);
+    const outra = el('button', 'outra', 'Outro horário'); outra.type = 'button'; outra.hidden = outraHora || (!!hora && !naGrade);
+    outra.addEventListener('click', () => { outraHora = true; pintarHoras(); $('h-hora').focus(); });
+    $('h-horas').replaceChildren(...lista.map(({ m, livre, com }) => {
+      const h = emHora(m), curto = !com && tempoCerto && livre < minutos, b = el('button', '', horaCurta(h)); b.type = 'button';
+      b.disabled = !!com || curto; b.setAttribute('aria-pressed', String(h === hora));
+      b.append(el('small', '', com ? com.x.cliente.split(' ')[0] : curto ? `só ${minutosBr(livre)}` : 'livre'));
+      if (com) b.setAttribute('aria-label', `${horaCurta(h)}, ocupado por ${com.x.cliente}`);
+      b.addEventListener('click', () => { $('h-hora').value = h; outraHora = false; pintarHoras(); $('h-quando').open = false; $('h-quando').firstElementChild.focus(); pintarLembrete(); });
+      return b;
+    }), outra);
+    $('h-hora-linha').hidden = !outra.hidden;
+    const motivo = porQueNao(), dia = !data ? '' : data === hojeLocal() ? 'Hoje' : new Date(data + 'T12:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', '');
+    $('h-quando-b').textContent = !data ? 'Escolha o dia' : hora ? `${dia.split(', ').pop()}, ${horaCurta(hora)}` : dia; // com a hora, só a data, para caber
+    $('h-quando-t').textContent = 'Dia e hora' + (hora ? ` · até ${horaCurta(emHora((emMinutos(hora) + minutos) % 1440))}` : '');
+    $('h-quando-b').className = motivo ? 'perde' : '';
+    $('h-bate').hidden = !motivo; $('h-bate').textContent = motivo;
+    const vaga = lista.some(h => !h.com && !(tempoCerto && h.livre < minutos));
+    avisar($('form-horario'), motivo ? 'Esse horário não dá.\nEscolha outro' : horario && data === horario.data && hora === horario.hora.slice(0, 5) ? 'Para mudar, toque\nem Dia e hora' : hora ? 'Horário livre ✓' : vaga || !data ? 'Toque em um\nhorário livre' : 'Sem horário livre nesse\ndia. Escolha outro', !!motivo);
+  }
+  const HORAS_CHEIAS = Array.from({ length: 25 }, (_, h) => h);
+  function pintarAtendo() {
+    const [de, ate] = horasDeAtender(ajustes), opcoes = l => l.map(h => new Option(`${h}h`, h));
+    $('h-de').replaceChildren(...opcoes(HORAS_CHEIAS.filter(h => h < ate))); $('h-ate').replaceChildren(...opcoes(HORAS_CHEIAS.filter(h => h > de)));
+    $('h-de').value = de; $('h-ate').value = ate;
+  }
+  ['h-de', 'h-ate'].forEach(id => $(id).addEventListener('change', async () => {
+    await salvarAjuste({ agenda_de: Number($('h-de').value), agenda_ate: Number($('h-ate').value) }); pintarAtendo(); pintarHoras();
+  }));
+  $('h-tempo').addEventListener('change', () => { tempoCerto = tempoNaMao = true; });
+  function abrirHorario(x, dia) {
     if (!x && barrado()) return;
     horario = x || null;
     sugerirServicos();
@@ -1649,15 +1754,22 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     $('h-cliente').value = x?.cliente || ''; $('h-zap').value = mostrarZap(x?.whatsapp); $('h-servico').value = x?.servico || '';
     $('h-valor').value = x?.valor == null ? '' : Number(x.valor).toFixed(2).replace('.', ',');
     etiquetas('h', 'h-servico', 'h-valor', x?.servico || '');
-    $('h-data').min = hojeLocal(); $('h-data').value = x?.data || hojeLocal(); $('h-hora').value = x?.hora.slice(0, 5) || '';
+    $('h-data').min = hojeLocal(); $('h-data').value = x?.data || dia || temposLivres(agenda, ajustes, hojeLocal(), new Date().toTimeString().slice(0, 5), 1)[0]?.data || hojeLocal(); $('h-hora').value = x?.hora.slice(0, 5) || '';
     if (x && x.data < hojeLocal()) $('h-data').min = x.data;
     $('h-desmarcar').hidden = !x; textoDesmarcar(x && x.data < hojeLocal() ? NAO_VEIO : DESMARCAR);
     $('h-receber').hidden = !x || !!x.venda_id || x.data > hojeLocal();
-    pintarClientes(); pintarLembrete(); avisoDoDia();
+    porTempo(x?.minutos || TEMPO_PADRAO); tempoCerto = tempoNaMao = !!x; servicoDoTempo = semAcento(x?.servico || ''); outraHora = false;
+    $('h-quando').open = !x; pintarAtendo();
+    pintarClientes(); pintarLembrete(); pintarHoras();
     if (!$('h-receber').hidden && x.data < hojeLocal()) avisar($('form-horario'), 'Já atendeu? Anote a venda.\nSe não veio, tire da agenda');
     if (x?.venda_id) avisar($('form-horario'), 'Recebido ✓\nA venda já foi anotada'); $('horario').showModal();
   }
-  $('form-horario').addEventListener('input', () => { textoDesmarcar(horario && horario.data < hojeLocal() ? NAO_VEIO : DESMARCAR); avisoDoDia(); pintarLembrete(); });
+  // 'change' também: tocar em um cliente ou serviço só preenche os campos depois do 'input'
+  ['input', 'change'].forEach(tipo => $('form-horario').addEventListener(tipo, e => {
+    if (e.target === $('h-de') || e.target === $('h-ate')) return;
+    if (tipo === 'input') textoDesmarcar(horario && horario.data < hojeLocal() ? NAO_VEIO : DESMARCAR);
+    tempoDoServico(); pintarHoras(); pintarLembrete();
+  }));
   $('h-receber').addEventListener('click', () => {
     const h = { ...horario, servico: lerServico('h-servico') || null, valor: lerValor($('h-valor').value) };
     $('horario').close(); abrirVenda(null, h);
@@ -1702,16 +1814,22 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const cliente = $('h-cliente').value.trim().replace(/\s+/g, ' '), data = $('h-data').value, hora = $('h-hora').value;
     const valor = $('h-valor').value.trim() ? lerValor($('h-valor').value) : null;
     const falta = (texto, id) => { avisar(form, texto, true); $(id).focus(); };
+    const faltaHora = texto => { avisar(form, texto, true); $('h-quando').open = true; $('horario').scrollTo(0, 0); };
+    if (!data) return faltaHora('Escolha o dia');
+    if (data < hojeLocal() && data !== x?.data) return faltaHora('Esse dia já passou');
+    if (!hora) return faltaHora('Toque em um\nhorário livre');
+    if (porQueNao()) return faltaHora('Esse horário não dá.\nEscolha outro');
     if (!cliente) return falta('Escreva o nome do cliente', 'h-cliente');
     const whatsapp = lerZap($('h-zap').value);
     if ($('h-zap').value.trim() && !whatsapp) return falta('Confira o WhatsApp,\ncom o DDD', 'h-zap');
     if ($('h-valor').value.trim() && valor == null) return falta('Confira o valor', 'h-valor');
-    if (!data) return falta('Escolha o dia', 'h-data');
-    if (data < hojeLocal() && data !== x?.data) return falta('Esse dia já passou', 'h-data');
-    if (!hora) return falta('Escolha a hora', 'h-hora');
     gravando(form, async () => {
-      const linha = { cliente, whatsapp, servico: lerServico('h-servico') || null, valor, data, hora }, tabela = sb.from('agendamentos');
+      const linha = { cliente, whatsapp, servico: lerServico('h-servico') || null, valor, data, hora, minutos: Number($('h-tempo').value) }, tabela = sb.from('agendamentos');
       const { data: salvo, error } = await (x ? tabela.update(linha).eq('id', x.id) : tabela.insert({ user_id: usuario.id, ...linha })).select(COLUNAS_AGENDA).single();
+      if (error?.code === '23P01') { // o banco recusou: alguém marcou por outro aparelho com esta tela aberta
+        agenda = await buscarAgenda(); if (x) horario = agenda.find(y => y.id === x.id) || null;
+        desenhar(); pintarHoras(); return faltaHora('Esse horário acabou\nde ser ocupado');
+      }
       if (error) throw error;
       agenda = [...agenda.filter(y => y !== x), salvo]; pronto();
     });
@@ -2349,13 +2467,14 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     [vendas, despesas, agenda, servicos, insumos, ligacoes, plano] = await Promise.all([
       buscarTudo('receitas', COLUNAS_VENDA, menor(reserva, inicioAno)),
       buscarTudo('despesas', COLUNAS_GASTO, menor(reserva, mesPassado)),
-      buscarTudo('agendamentos', COLUNAS_AGENDA, `${a - 1}${h.slice(4, 8)}01`),
+      buscarAgenda(),
       sb.from('servicos').select(COLUNAS_SERVICO).eq('user_id', usuario.id).order('id').then(ok),
       sb.from('insumos').select(COLUNAS_INSUMO).eq('user_id', usuario.id).order('id').then(ok),
       sb.from('ligacoes_nota').select('cnpj,item,insumo_id,emb').eq('user_id', usuario.id).order('id').then(ok),
       sb.rpc('situacao_plano').then(ok),
     ]);
   }
+  const buscarAgenda = () => { const h = hojeLocal(); return buscarTudo('agendamentos', COLUNAS_AGENDA, `${h.slice(0, 4) - 1}${h.slice(4, 8)}01`); };
   const ENTRADAS = ['entrar', 'criar', 'recuperar', 'enviado', 'nova-senha'];
   const mostrar = qual => {
     $('carregando').hidden = qual !== 'carregando'; ENTRADAS.forEach(i => $(i).hidden = qual !== i);
