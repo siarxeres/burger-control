@@ -14,6 +14,8 @@ p{margin:0 0 12px}
 ul{margin:0 0 14px;padding-left:22px}
 li{margin-bottom:7px}
 a{color:#b3330f}
+/* O e-mail cabe inteiro numa linha do celular */
+a[href^=mailto]{font-size:min(1em,3.6vw)}
 table{width:100%;overflow-wrap:normal;margin:0 0 14px;border-collapse:collapse;background:#fff;border-radius:16px;overflow:hidden;font-size:16px;line-height:1.4}
 th,td{padding:11px 14px;text-align:left;vertical-align:top;border-bottom:1px solid #fdb4a1}
 tr:last-child td{border-bottom:0}
