@@ -1210,6 +1210,16 @@ const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBh
 
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Chama a IA enviando o login do usuário (o servidor recusa quem não está logado)
+async function chamarIA(corpo){
+  const { data: { session } } = await sb.auth.getSession();
+  return fetch('/api/claude', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + (session?.access_token || '')},
+    body: JSON.stringify(corpo)
+  });
+}
+
 // ══ STATE ══
 let currentUser = null;
 let currentProfile = null;
@@ -1909,7 +1919,7 @@ valor_total: apenas números com ponto decimal. Campos não encontrados: string 
     const content = isImg
       ? [{type:'image',source:{type:'base64',media_type:mimeType,data:base64.split(',')[1]}},{type:'text',text:PROMPT}]
       : [{type:'text',text:PROMPT+'\n\nDocumento não é imagem — retorne JSON com campos vazios.'}];
-    const resp = await fetch('/api/claude',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:'claude-sonnet-4-5',max_tokens:800,messages:[{role:'user',content}]})});
+    const resp = await chamarIA({model:'claude-sonnet-4-5',max_tokens:800,messages:[{role:'user',content}]});
     const data = await resp.json();
     stopProgress();
     if(data.error) throw new Error(data.error);
@@ -2834,17 +2844,13 @@ async function gerarRelatorio(tipo){
     dre:`Você é contador e consultor financeiro especializado em análise de resultados. Dados de ${nomeEmpresa}:\nRECEITAS: ${resumoRec} (Total: R$${totalRec.toFixed(2)})\nDESPESAS: ${resumo} (Total: R$${totalDesp.toFixed(2)})\n\nMonte um DRE gerencial simplificado agrupando por natureza (Receitas, CMV, Margem de Contribuição, Despesas Fixas, Despesas Variáveis, EBITDA, Resultado Líquido). Apresente em formato de tabela textual com valores e percentuais sobre a receita. Adicione um parecer de 2 linhas sobre a saúde financeira. Português.`
   };
   try {
-    const resp = await fetch('/api/claude', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
+    const resp = await chamarIA({
         model: 'claude-sonnet-4-5',
         max_tokens: 1500,
         messages: [{
           role: 'user',
           content: listaDesp.length || listaRec.length ? prompts[tipo] : 'Informe que não há dados lançados ainda e oriente o usuário. Responda em português.'
         }]
-      })
     });
     const data = await resp.json();
     loading.classList.remove('show');
@@ -3006,14 +3012,10 @@ Regras:
 - centro_custo padrão: Administrativo`;
 
   try {
-    const resp = await fetch('/api/claude', {
-      method: 'POST',
-      headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({
+    const resp = await chamarIA({
         model: 'claude-sonnet-4-5',
         max_tokens: 4000,
         messages: [{ role: 'user', content: prompt }]
-      })
     });
 
     progressFill.style.width = '80%';

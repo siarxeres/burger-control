@@ -1,8 +1,14 @@
+import { exigirLogin } from './_lib/auth.js';
+
 export default async function handler(req, res) {
   // Apenas POST é permitido
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Método não permitido' });
   }
+
+  // Só usuários logados podem gastar créditos de IA
+  const login = await exigirLogin(req);
+  if (!login.user) return res.status(login.status).json({ error: login.error });
 
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) {
