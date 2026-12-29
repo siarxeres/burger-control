@@ -4,12 +4,42 @@ import { enviarEmailConfirmacaoPagamento } from './_lib/email.js';
 const DIAS_DE_TOLERANCIA = 5; // tempo para o próximo pagamento cair sem cortar o acesso
 
 // Até quando vale o pagamento: vencimento + 1 mês (ou 1 ano) + tolerância. 31/01 + 1 mês = 28/02
-export function pagoAte(vencimento, ciclo) {
+export function pagoAte(vencimento, ciclo, tolerancia = DIAS_DE_TOLERANCIA) {
   const [a, m, d] = String(vencimento).split('-').map(Number);
   if (!a || !m || !d) return null;
   const mes = ciclo === 'YEARLY' ? m - 1 + 12 : m;
   const ultimo = new Date(Date.UTC(a, mes + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(a, mes, Math.min(d, ultimo) + DIAS_DE_TOLERANCIA)).toISOString().slice(0, 10);
+  return new Date(Date.UTC(a, mes, Math.min(d, ultimo) + tolerancia)).toISOString().slice(0, 10);
+}
+
+// Dinheiro devolvido: tira o acesso no mesmo dia e cancela a assinatura, para não cobrar de novo.
+// Se outro pagamento do mesmo plano ainda cobre hoje (pagou duas vezes ou assinou de novo), o acesso continua.
+// Dando erro, responde 5xx e o Asaas manda o aviso outra vez; repetir não causa problema.
+async function encerrarPorDevolucao(res, { payload, sub, assinaturas, planoId, profileFilter, supabaseUrl, serviceKey, asaasKey }) {
+  const asaas = `https://www.asaas.com/api/v3`, headers = { access_token: asaasKey };
+  const lista = await fetch(`${asaas}/payments?customer=${payload.payment.customer}&limit=100`, { headers });
+  if (!lista.ok) return res.status(502).json({ error: 'Asaas não respondeu os pagamentos.' });
+  const hoje = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+  const ontem = new Date(Date.parse(hoje) - 864e5).toISOString().slice(0, 10);
+  const ciclo = p => assinaturas.find(s => s.id === p.subscription && s.externalReference === sub.externalReference)?.cycle;
+  const cobre = ((await lista.json()).data || []).filter(p => p.id !== payload.payment.id && ciclo(p)
+    && ['RECEIVED', 'CONFIRMED', 'RECEIVED_IN_CASH'].includes(p.status) && pagoAte(p.dueDate, ciclo(p), 0) >= hoje);
+  const ate = cobre.map(p => pagoAte(p.dueDate, ciclo(p))).sort().at(-1);
+
+  // Só mexe em quem ainda está no plano desta assinatura. Os planos antigos não vencem: voltam para o grátis
+  const corpo = { pago_ate: ate || ontem, ...(!ate && planoId !== 'mei' && { plano: 'gratis' }) };
+  const resp = await fetch(`${supabaseUrl}/rest/v1/profiles?${profileFilter}&plano=eq.${encodeURIComponent(planoId)}`, {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', apikey: serviceKey, Authorization: `Bearer ${serviceKey}`, Prefer: 'return=minimal' },
+    body: JSON.stringify(corpo),
+  });
+  if (!resp.ok) return res.status(500).json({ error: 'Falha ao encerrar o acesso.' });
+
+  if (!ate && !sub.deleted) {
+    const fim = await fetch(`${asaas}/subscriptions/${sub.id}`, { method: 'DELETE', headers });
+    if (!fim.ok && fim.status !== 404) return res.status(502).json({ error: 'Falha ao cancelar a assinatura.' });
+  }
+  return res.status(200).json({ ok: true, encerrado: !ate });
 }
 
 export default async function handler(req, res) {
@@ -39,8 +69,9 @@ export default async function handler(req, res) {
   const payload = req.body;
   const event   = payload?.event;
 
-  // Só processa pagamentos confirmados
-  if (!['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'].includes(event))
+  // Só processa pagamentos confirmados e devolvidos por inteiro
+  const devolvido = event === 'PAYMENT_REFUNDED';
+  if (!devolvido && !['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED'].includes(event))
     return res.status(200).json({ ignored: true });
 
   const subscriptionId = payload?.payment?.subscription;
@@ -49,12 +80,18 @@ export default async function handler(req, res) {
 
   try {
     // 1. Busca assinatura no Asaas para ler externalReference (planoId|email|id do usuário)
+    // Na devolução, vem a lista do cliente com as já canceladas, que podem não abrir pelo endereço direto
     const subResp = await fetch(
-      `https://www.asaas.com/api/v3/subscriptions/${subscriptionId}`,
+      devolvido
+        ? `https://www.asaas.com/api/v3/subscriptions?customer=${payload.payment.customer}&includeDeleted=true&limit=100`
+        : `https://www.asaas.com/api/v3/subscriptions/${subscriptionId}`,
       { headers: { 'access_token': asaasKey } }
     );
-    const sub = await subResp.json();
+    const achado = await subResp.json();
     if (!subResp.ok) return res.status(502).json({ error: 'Asaas não respondeu a assinatura.' }); // o Asaas tenta de novo
+    const assinaturas = devolvido ? achado.data || [] : [achado];
+    const sub = assinaturas.find(s => s.id === subscriptionId);
+    if (!sub) return res.status(200).json({ ignored: true, reason: 'assinatura não encontrada' });
     const extRef = sub.externalReference || '';
     const [planoId, email, userId] = extRef.split('|');
 
@@ -75,6 +112,8 @@ export default async function handler(req, res) {
       if (Array.isArray(chkData) && chkData.length > 0)
         profileFilter = `asaas_customer_id=eq.${encodeURIComponent(asaasCustomerId)}`;
     }
+
+    if (devolvido) return await encerrarPorDevolucao(res, { payload, sub, assinaturas, planoId, profileFilter, supabaseUrl, serviceKey, asaasKey });
 
     // Pagamento antigo confirmado depois não pode encurtar o prazo já pago
     const ate = pagoAte(payload.payment.dueDate, sub.cycle);
