@@ -1,4 +1,3 @@
--- PROPOSTA, ainda NÃO aplicada no banco: depende do ok do dono.
 -- Meus insumos (/novo): lista de materiais com preço único e a ligação dos itens da nota com cada um.
 -- Copia os preços que hoje estão em ajustes_firma.insumos; a coluna antiga fica como está, sem uso.
 -- Para desfazer: drop table public.ligacoes_nota; drop table public.insumos;
