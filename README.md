@@ -257,6 +257,8 @@ Situação em 28/06/2026: nenhum outro bug em aberto. Bug de edição de orçame
 
 ## Armadilhas técnicas
 
+- **Texto vindo do banco, de nota ou de arquivo em `innerHTML`:** sempre passar por `esc()` (`admin.html` e `index.html`), para entrar como texto comum. Em `onclick`, usar `esc(JSON.stringify(valor))` no lugar de aspas simples. Em `/novo`, o texto entra por `textContent`.
+
 - **UUID em `onclick` quebra em runtime (Supabase tabelas novas):** ids de tabelas criadas pelo dashboard do Supabase são `uuid` (texto), não inteiros. Ao interpolar um id em `onclick="funcao(${id})"`, sempre usar aspas: `onclick="funcao('${id}')"`. Sem aspas, o UUID (ex.: `139d3b2a-f5c4-...`) vira JS inválido → SyntaxError em runtime que o `node --check` nunca pega (o erro nasce do dado, não do código-fonte). Tabelas antigas do projeto (`despesas`, `receitas`) têm `id` inteiro e funcionam sem aspas — não copiar esse padrão para tabelas com UUID. Ver commit `4ac60d4`.
 
 ---
