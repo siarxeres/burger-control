@@ -149,6 +149,11 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 12. **Minha empresa** (Menu): nome do negócio, profissão, WhatsApp, cidade, estado (sai do DDD), CNPJ e data de abertura, em `ajustes_firma`. Nada é obrigatório; o relatório do MEI abre esta folha quando precisa do CNPJ. Não fica em `profiles` porque os administradores leem essa tabela inteira: em `ajustes_firma` cada pessoa só vê o que é seu
 
+13. **Primeiros passos** (abre sozinho uma vez em conta sem nada preenchido nem lançado; depois fica no aviso da tela 1 e no Menu): 4 passos, profissão, salário, contas do mês com o DAS e o primeiro serviço. Dá para pular, voltar e fechar. Grava nos mesmos lugares das outras telas (`ajustes_firma`, `servicos`, `insumos`), sem tabela nova: o que falta sai dos próprios dados (`passosQueFaltam`), então quem já usa só vê o que não preencheu
+   - No fim, **atendimentos por mês** (`metaDoMes`) = (salário + contas fixas + DAS) ÷ o que fica de cada atendimento (preço − taxa do cartão − materiais com preço), arredondado para cima. Material sem preço fica fora, e a tela avisa
+   - Não cria venda: "Anote a primeira venda" abre a "+ Nova venda" de sempre
+   - O valor pronto do DAS de quem só presta serviço fica em `DAS_SERVICO`: **2027 só entra depois de confirmado o salário mínimo**; sem o ano na lista, o atalho some e a pessoa digita
+
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
 2. `/pricing` mostra o plano único e leva para `/novo`
