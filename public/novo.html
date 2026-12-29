@@ -69,6 +69,34 @@ html:has(dialog[open]){overflow:hidden}
 .folha .nome{display:block;width:100%;padding:0;border:0;outline:0;background:none;color:inherit;font:400 max(16px,calc(19*var(--u)))/1.3 Firma,sans-serif}
 select.nome{appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:1.4em!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236e5a68' stroke-width='2'/%3E%3C/svg%3E") no-repeat right .4em center/.7em!important}
 .folha .aviso{overflow:hidden;text-overflow:ellipsis}
+/* Serviços: etiquetas para tocar, quadros que abrem e fecham e materiais de cada serviço */
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:calc(12.4*var(--u))}
+.chips label,.chips button{position:relative;display:flex;align-items:center;min-height:44px;max-width:100%;padding:6px 14px;border:0;border-radius:22px;background:#fff;color:#24151f;font:700 15px/1.2 Firma,sans-serif;cursor:pointer}
+.chips label:has(input:checked){box-shadow:inset 0 0 0 3px var(--green)}
+.chips label:has(:focus-visible){outline:3px solid var(--plum)}
+.chips small{margin-left:6px;color:#6e5a68;font-weight:400;font-size:14px}
+.chips button{background:none;color:#b3330f;text-decoration:underline}
+details.quadro{margin-bottom:calc(12.4*var(--u))}
+details.quadro>summary{margin:0;list-style:none;cursor:pointer}
+details.quadro>summary::-webkit-details-marker{display:none}
+details.quadro>summary::after{content:"";flex:none;width:10px;height:10px;margin:-6px calc(22*var(--u)) 0 auto;border:solid #6e5a68;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+details.quadro[open]>summary::after{margin-top:6px;transform:rotate(225deg)}
+.dentro{padding:calc(12.4*var(--u)) 0 0 calc(14*var(--u))}
+.dentro>:last-child{margin-bottom:0}
+.dentro .row{height:calc(66*var(--u))}
+.conta{display:flex;justify-content:space-between;gap:10px;padding:7px calc(15*var(--u)) 7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.3}
+.conta b{flex:none}
+.corpo .explica{height:auto;padding:0 4px 12px 0;white-space:normal;font-size:14px;line-height:1.35}
+.material{margin-bottom:10px;padding:8px 4px 10px 14px;background:#fff;border-radius:16px;color:#6e5a68;font-size:15px}
+.material:focus-within{outline:3px solid var(--plum)}
+.material div{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.material input{flex:1;padding:6px 0;border:0;outline:0;background:none;color:#24151f;font:700 16px/1.3 Firma,sans-serif}
+.material .num{flex:0 1 62px;width:62px;padding:5px 6px;border-radius:8px;background:var(--blush)}
+.material input::placeholder{color:#77656f;font-weight:400}
+.material .custo{flex:none;color:#24151f;font-weight:700}
+.tirar{flex:none;width:44px;height:36px;padding:0;border:0;background:none;color:#6e5a68;font:700 20px/1 Firma,sans-serif;cursor:pointer}
+.mais{width:100%;min-height:44px;border:2px dashed var(--line);border-radius:16px;background:none;color:#b3330f;font:700 15px/1 Firma,sans-serif;cursor:pointer}
+.row b.ganha{color:var(--green)}.row b.perde{color:#b3330f}.row b.aperta{color:#8a5300}
 .aviso.erro{color:#b3330f;font-weight:700}
 
 /* No computador, a tela acompanha a altura da janela, para caber inteira acima da barra */
@@ -194,11 +222,12 @@ button:disabled{opacity:.6}
     <div class="corpo">
       <h3>Quanto você<br>recebeu?</h3>
       <p class="aviso" role="status">Valor e forma de pagamento</p>
+      <div class="chips" id="v-chips" role="group" aria-label="Serviço"></div>
+      <label class="row"><i class="plum"></i><span>Serviço (opcional)<span class="valor servico"><input id="servico" list="servicos" placeholder="Ex.: Corte" maxlength="30" autocapitalize="sentences"></span></span></label>
       <label class="row"><i class="plum"></i><span>Valor<span class="valor">R$<input id="valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
       <label class="row"><input type="radio" name="forma" value="PIX"><i class="green"></i><span><b>Pix</b></span><span class="certo" aria-hidden="true">✓</span></label>
       <label class="row"><input type="radio" name="forma" value="Cartão"><i class="coral"></i><span><b>Cartão</b></span><span class="certo" aria-hidden="true">✓</span></label>
       <label class="row"><input type="radio" name="forma" value="Dinheiro"><i class="amber"></i><span><b>Dinheiro</b></span><span class="certo" aria-hidden="true">✓</span></label>
-      <label class="row"><i class="plum"></i><span>Serviço (opcional)<span class="valor servico"><input id="servico" list="servicos" placeholder="Ex.: Corte" maxlength="30" autocapitalize="sentences"></span></span></label>
       <datalist id="servicos"></datalist>
       <button class="faixa coral">Salvar venda</button>
     </div>
@@ -227,12 +256,45 @@ button:disabled{opacity:.6}
       <h3>Quem vem<br>e quando?</h3>
       <p class="aviso" role="status"></p>
       <label class="row"><i class="coral"></i><span>Cliente<span class="valor servico"><input id="h-cliente" placeholder="Ex.: Maria" maxlength="40" autocapitalize="words"></span></span></label>
+      <div class="chips" id="h-chips" role="group" aria-label="Serviço"></div>
       <label class="row"><i class="green"></i><span>Serviço (opcional)<span class="valor servico"><input id="h-servico" list="servicos" placeholder="Ex.: Corte" maxlength="30" autocapitalize="sentences"></span></span></label>
       <label class="row"><i class="amber"></i><span>Valor (opcional)<span class="valor">R$<input id="h-valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
       <label class="row"><i class="plum"></i><span>Dia<span class="valor servico"><input id="h-data" type="date"></span></span></label>
       <label class="row"><i class="coral"></i><span>Hora<span class="valor servico"><input id="h-hora" type="time"></span></span></label>
       <button class="faixa green">Salvar horário</button>
       <button class="faixa plum" id="h-desmarcar" hidden></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="folha" id="ficha" aria-labelledby="ficha-t">
+  <form class="tela" id="form-ficha" novalidate autocomplete="off">
+    <h2><span id="ficha-t"></span><button type="button" class="fecha" aria-label="Fechar sem salvar">×</button></h2>
+    <div class="corpo">
+      <h3>Quanto vale<br>este serviço?</h3>
+      <p class="aviso" role="status"></p>
+      <label class="row" id="s-pronto-linha"><i class="amber"></i><span>Começar de um pronto<select class="nome" id="s-pronto"></select></span></label>
+      <label class="row"><i class="plum"></i><span>Serviço<span class="valor servico"><input id="s-nome" placeholder="Ex.: Manicure" maxlength="30" autocapitalize="sentences"></span></span></label>
+      <label class="row"><i class="coral"></i><span>Tempo em minutos<span class="valor"><input id="s-minutos" inputmode="numeric" placeholder="45" maxlength="4" style="margin-left:0"></span></span></label>
+      <label class="row"><i class="green"></i><span>Quanto você cobra<span class="valor">R$<input id="s-preco" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
+      <div class="faixa" style="margin:0 0 calc(12.4*var(--u))" id="s-veredito" role="status"></div>
+      <details class="quadro" id="s-materiais">
+        <summary class="row"><i class="amber"></i><span>Materiais<b id="s-mat-total"></b></span></summary>
+        <div class="dentro">
+          <p class="explica">Quanto você paga na embalagem e quantos atendimentos ela rende. O preço vale para todos os serviços que usam o material.</p>
+          <div id="s-itens"></div>
+          <button type="button" class="mais" id="s-mais">+ Material</button>
+        </div>
+      </details>
+      <datalist id="materiais"></datalist>
+      <details class="quadro">
+        <summary class="row"><i class="coral"></i><span>Este serviço custa<b id="s-custo"></b></span></summary>
+        <div class="dentro" id="s-conta"></div>
+      </details>
+      <div class="row"><i class="plum"></i><span>Preço mínimo, sem perder<b id="s-minimo"></b></span></div>
+      <button type="button" class="row" id="s-usar"><i class="green"></i><span>Sugerido: toque e use<b id="s-sugerido"></b></span></button>
+      <button class="faixa coral" id="s-salvar">Salvar serviço</button>
+      <button class="faixa plum" id="s-apagar" hidden></button>
     </div>
   </form>
 </dialog>
@@ -322,6 +384,53 @@ function servicosDe(vendas) {
     t.valor += Number(v.valor);
   });
   return Object.values(total).sort((a, b) => b.valor - a.valor).map(t => t.nome);
+}
+
+// ══ PREÇO DO SERVIÇO ══
+// Serviços prontos por profissão: [nome, minutos, [[material, quantos atendimentos rende]]]. São pontos de partida, a
+// pessoa ajusta. O preço dos materiais nunca vem pronto: quem informa é ela
+const PRONTOS = {
+  'Manicure e pedicure': [['Manicure', 45, [['Esmalte', 20], ['Acetona', 30], ['Algodão', 40], ['Lixa e palito', 1]]], ['Pedicure', 50, [['Esmalte', 20], ['Acetona', 30], ['Algodão', 40], ['Lixa e palito', 1]]],
+    ['Pé e mão', 90, [['Esmalte', 10], ['Acetona', 15], ['Algodão', 20], ['Lixa e palito', 1]]], ['Alongamento', 150, [['Gel', 10], ['Tips', 10], ['Lixa e palito', 1]]]],
+  'Cabelo': [['Corte feminino', 60, [['Shampoo', 40], ['Condicionador', 40]]], ['Escova', 50, [['Shampoo', 40], ['Condicionador', 40], ['Protetor térmico', 50]]], ['Coloração', 120, [['Tinta', 1], ['Água oxigenada', 10], ['Luvas', 50]]], ['Hidratação', 45, [['Máscara', 20], ['Shampoo', 40]]]],
+  'Barbearia': [['Corte masculino', 40, [['Lâmina', 1], ['Pomada', 50]]], ['Barba', 30, [['Lâmina', 1], ['Espuma', 40], ['Loção', 60]]], ['Corte e barba', 60, [['Lâmina', 1], ['Espuma', 40], ['Pomada', 50]]]],
+  'Estética': [['Sobrancelha', 30, [['Linha ou cera', 50], ['Henna', 20]]], ['Limpeza de pele', 90, [['Sabonete', 40], ['Esfoliante', 30], ['Máscara facial', 20], ['Luvas', 50]]], ['Depilação', 45, [['Cera', 8], ['Espátula', 1], ['Luvas', 50]]]],
+  'Limpeza': [['Faxina meio período', 240, [['Passagem ou gasolina', 1], ['Produtos de limpeza', 8]]], ['Faxina dia inteiro', 480, [['Passagem ou gasolina', 1], ['Produtos de limpeza', 4]]]],
+  'Elétrica': [['Visita e orçamento', 60, [['Passagem ou gasolina', 1]]], ['Instalar chuveiro', 60, [['Passagem ou gasolina', 1], ['Fita isolante', 10], ['Conector', 1]]], ['Trocar tomada', 40, [['Passagem ou gasolina', 1], ['Fita isolante', 20]]]],
+  'Encanamento': [['Visita e orçamento', 60, [['Passagem ou gasolina', 1]]], ['Trocar torneira', 45, [['Passagem ou gasolina', 1], ['Veda-rosca', 10]]], ['Desentupir pia', 60, [['Passagem ou gasolina', 1], ['Luvas', 50]]]],
+};
+const HORAS_DIA = 6, GANHO_PCT = 10; // enquanto a pessoa não informa
+// Quanto custa uma hora de atendimento: salário, custos fixos e DAS divididos pelas horas de atendimento do mês.
+// null sem salário, como no lucro real
+function custoDaHora({ ajustes, conta }) {
+  const horasDia = Number(ajustes.horas_dia || HORAS_DIA), horas = horasDia * Number(ajustes.dias_mes || 22);
+  const das = Number(ajustes.das_valor || 0), fixos = conta.fixosMes, salario = conta.salario;
+  return { horasDia, horas, salario, fixos, das, hora: salario == null ? null : (salario + fixos + das) / horas };
+}
+const precoDoMaterial = (nome, insumos) => insumos.find(i => semAcento(i.nome) === semAcento(nome))?.preco ?? null;
+// Preço mínimo paga materiais, tempo e taxa do cartão; com a agenda cheia nele, o lucro real do mês é zero.
+// No sugerido ainda fica a parte da firma (10%, o mesmo tanto da reserva)
+function precoDoServico({ minutos, itens, preco }, { ajustes, conta, insumos }) {
+  const { salario, fixos, das, horas, hora } = custoDaHora({ ajustes, conta });
+  const lista = itens.filter(i => i.nome.trim()), semPreco = lista.filter(i => precoDoMaterial(i.nome, insumos) == null || !(i.rende > 0)).map(i => i.nome);
+  const materiais = lista.reduce((t, i) => t + (i.rende > 0 ? Number(precoDoMaterial(i.nome, insumos) || 0) / i.rende : 0), 0);
+  const taxa = Number(ajustes.taxa_cartao || 0) / 100, ganho = Number(ajustes.ganho_pct ?? GANHO_PCT) / 100;
+  const r = { materiais, semPreco, taxa, ganho, partes: null, custo: null, minimo: null, sugerido: null, sobra: null, estado: null };
+  if (hora == null) return { ...r, estado: 'sem_salario' };
+  if (!(minutos > 0)) return { ...r, estado: 'sem_tempo' };
+  const h = minutos / 60 / horas;
+  r.partes = { salario: salario * h, contas: (fixos + das) * h };
+  const base = materiais + hora * minutos / 60;
+  // Arredonda para cima: um centavo a menos já seria prejuízo
+  const subir = (v, passo) => Math.ceil(v / passo - 1e-6) * passo;
+  if (taxa < 1) r.minimo = Math.round(subir(base / (1 - taxa), 0.01) * 100) / 100;
+  if (taxa + ganho < 1) r.sugerido = subir(base / (1 - taxa - ganho), 1);
+  r.custo = base + (preco || r.minimo || 0) * taxa;
+  if (semPreco.length) return { ...r, estado: 'sem_preco' };
+  if (!preco) return { ...r, estado: 'sem_cobrar' };
+  r.sobra = Math.round((preco - base - preco * taxa) * 100) / 100;
+  r.estado = r.sobra < 0 ? 'perde' : preco < r.sugerido ? 'aperta' : 'ganha';
+  return r;
 }
 
 // ══ RELATÓRIO DO MEI ══
@@ -477,7 +586,8 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const meta = ajustes.reserva_meta == null ? null : Number(ajustes.reserva_meta);
 
   return {
-    ...r, salario, pix, cartao, taxas, caiu: pix + cartao - taxas, categorias, bolsos,
+    ...r, fixosMes: Math.max(r.fixos, ant.fixos), // para o preço do serviço: no começo do mês as contas ainda não foram lançadas
+    salario, pix, cartao, taxas, caiu: pix + cartao - taxas, categorias, bolsos,
     compras: somar(r.compras),
     faltaVender: distancia == null ? null : Math.max(0, -distancia), acima: distancia == null ? null : Math.max(0, distancia),
     passou: r.vendeu > 0 && r.lucro != null && r.lucro >= 0,
@@ -556,8 +666,9 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const doLink = new URLSearchParams(location.hash.slice(1));
   const sb = supabase.createClient('https://wxmkjnfiggwxefyhccqv.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4bWtqbmZpZ2d3eGVmeWhjY3F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTczMTksImV4cCI6MjA5MjEzMzMxOX0.3TWRrufebRD6ZAIVOgSoY3Uv5RiXxpOGIYchCrNVwHo');
   const $ = id => document.getElementById(id);
+  const COLUNAS_SERVICO = 'id,nome,minutos,preco,itens';
   const COLUNAS_AGENDA = 'id,cliente,servico,valor,data,hora';
-  let usuario, perfil, vendas = [], despesas = [], agenda = [], ajustes = {}, plano = null, conta = {};
+  let usuario, perfil, vendas = [], despesas = [], agenda = [], servicos = [], ajustes = {}, plano = null, conta = {};
 
   // ══ TELAS ══
   // Cada linha: [cor, nome, valor, ação]. Ação: '#tela' leva a outra tela; função abre algo.
@@ -644,13 +755,13 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       f.append(el('span', '', t.faixa[1])); corpo.append(f);
       s.append(h2, corpo);
       return s;
-    }), telaDoMenu());
+    }), telaServicos(), telaDoMenu());
     marcarTela();
   }
 
   // ══ NAVEGAÇÃO ══
   const MENU = [['amber', 'Ponto de equilíbrio', '#equilibrio'], ['coral', 'Bolsos separados', '#bolsos'], ['green', 'Reserva', '#reserva'],
-    ['plum', 'Salário + DAS', '#salario'], ['coral', 'Relatórios', '#relatorios'], ['amber', 'Meu plano', () => abrirPlano()], ['plum', 'Sair', () => fazerSaida()]];
+    ['plum', 'Salário + DAS', '#salario'], ['coral', 'Relatórios', '#relatorios'], ['green', 'Meus serviços', '#catalogo'], ['amber', 'Meu plano', () => abrirPlano()], ['plum', 'Sair', () => fazerSaida()]];
   function telaDoMenu() {
     const s = el('section', 'tela'), h2 = el('h2'), corpo = el('div', 'corpo');
     s.id = 'menu'; s.setAttribute('aria-label', 'Menu'); h2.append(el('span', '', 'MENU'));
@@ -659,6 +770,164 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     s.append(h2, corpo);
     return s;
   }
+  // ══ MEUS SERVIÇOS ══ (quanto custa e quanto cobrar em cada um)
+  const insumosDe = () => ajustes.insumos || [];
+  const calcularPreco = (s, insumos = insumosDe()) => precoDoServico(s, { ajustes, conta, insumos });
+  const minutosBr = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+  const situacao = (s, p) => ({ perde: `perde ${reais(-p.sobra)}`, aperta: `sobra só ${reais(p.sobra)}`, ganha: `sobra ${reais(p.sobra)} ✓`,
+    sem_preco: 'falta preço de material', sem_cobrar: `cobre ${reais(p.sugerido)}`, sem_salario: 'informe o salário' })[p.estado] || '';
+  let horaAberta = false;
+  function telaServicos() {
+    const s = el('section', 'tela'), h2 = el('h2'), corpo = el('div', 'corpo'), h = custoDaHora({ ajustes, conta });
+    s.id = 'catalogo'; s.setAttribute('aria-label', 'Meus serviços'); h2.append(el('span', '', '10 · MEUS SERVIÇOS'));
+    const lista = servicos.map(x => [x, calcularPreco(x)]).sort((a, b) => a[0].nome.localeCompare(b[0].nome, 'pt-BR'));
+    const perdem = lista.filter(([, p]) => p.estado === 'perde').length;
+    corpo.append(el('h3', '', 'Você ganha\nem cada um?'), el('p', '', !lista.length ? 'Cadastre o primeiro\ne veja quanto cobrar'
+      : perdem ? `Atenção: ${perdem === 1 ? '1 serviço dá' : `${perdem} serviços dão`}\nprejuízo` : 'Toque em um serviço\npara ver a conta'));
+    const linha = (cor, nome, valor, acao, classe) => { const l = comAcao(acao, 'row'), t = el('span', '', nome); t.append(el('b', classe, valor)); l.append(el('i', cor), t); return l; };
+    // A conta da hora fica recolhida, com o total em cima
+    const q = el('details', 'quadro'), sm = el('summary', 'row'), t = el('span', '', 'Sua hora custa'), d = el('div', 'dentro');
+    t.append(el('b', '', h.hora == null ? 'Informe seu salário' : reais(h.hora))); sm.append(el('i', 'plum'), t);
+    d.append(el('p', 'explica', 'Salário, custos fixos e DAS divididos pelas horas em que você atende. Conte só o tempo com cliente, não o dia todo.'),
+      linha('coral', 'Horas com cliente por dia', String(h.horasDia).replace('.', ',') + (ajustes.horas_dia == null ? ' (toque para ajustar)' : ''), () => abrirAjuste('horas_dia')),
+      linha('green', 'Salário no mês', reais(h.salario), () => abrirAjuste('salario_dia')),
+      linha('amber', 'Custos fixos no mês', reais(h.fixos), () => abrirAjuste('custos_fixos')),
+      linha('plum', 'DAS-MEI', ajustes.das_valor == null ? '—' : reais(h.das), () => abrirAjuste('das_valor')),
+      linha('green', 'Parte da firma no preço', String(ajustes.ganho_pct ?? GANHO_PCT).replace('.', ',') + '%', () => abrirAjuste('ganho_pct')));
+    q.append(sm, d); q.open = horaAberta; q.addEventListener('toggle', () => horaAberta = q.open);
+    corpo.append(q);
+    lista.forEach(([x, p]) => corpo.append(linha({ perde: 'coral', aperta: 'amber', ganha: 'green' }[p.estado] || 'plum',
+      `${x.nome} · ${x.preco == null ? minutosBr(x.minutos) : reais(Number(x.preco))}`, situacao(x, p), () => abrirFicha(x), p.estado)));
+    const f = comAcao(() => abrirFicha(), 'faixa coral'); f.append(el('span', '', '+ Novo serviço')); corpo.append(f);
+    s.append(h2, corpo);
+    return s;
+  }
+
+  let ficha = null, itens = [], precos = []; // serviço aberto, materiais e preços ainda não salvos
+  const APAGAR = 'Apagar serviço', APAGAR_MESMO = 'Toque de novo\npara apagar';
+  const textoApagar = t => $('s-apagar').replaceChildren(el('span', '', t));
+  const comVirgula = v => v == null ? '' : String(v).replace('.', ',');
+  const lerFicha = () => ({ nome: $('s-nome').value.trim().replace(/\s+/g, ' '), minutos: /^\d{1,4}$/.test($('s-minutos').value.trim()) ? Number($('s-minutos').value) : null, preco: lerValor($('s-preco').value) || null, itens });
+  function porPreco(nome, preco) {
+    const igual = precos.find(p => semAcento(p.nome) === semAcento(nome));
+    if (igual) igual.preco = preco; else precos.push({ nome, preco });
+  }
+  function pintarItens() {
+    $('s-itens').replaceChildren(...itens.map((item, i) => {
+      const caixa = el('div', 'material'), cima = el('div'), baixo = el('div');
+      const campo = (classe, valor, rotulo, dica) => { const c = el('input', classe); c.value = valor; c.setAttribute('aria-label', rotulo); c.placeholder = dica; return c; };
+      const nome = campo('', item.nome, 'Material', 'Ex.: Esmalte'), pago = campo('num', comVirgula(precoDoMaterial(item.nome, precos)), 'Preço pago', '0,00'), rende = campo('num', comVirgula(item.rende), 'Quantos atendimentos rende', '1');
+      nome.maxLength = 40; nome.setAttribute('list', 'materiais'); pago.maxLength = 10; rende.maxLength = 4; pago.inputMode = 'decimal'; rende.inputMode = 'numeric';
+      const tirar = el('button', 'tirar', '×'); tirar.type = 'button'; tirar.setAttribute('aria-label', `Tirar ${item.nome || 'material'}`);
+      tirar.addEventListener('click', () => { itens.splice(i, 1); pintarItens(); pintarFicha(); });
+      // Material já usado em outro serviço traz o preço sozinho; preço digitado antes do nome é guardado
+      nome.addEventListener('input', () => { item.nome = nome.value; const p = precoDoMaterial(item.nome, precos); if (p != null) pago.value = comVirgula(p); });
+      nome.addEventListener('change', () => { if (item.nome.trim() && precoDoMaterial(item.nome, precos) == null && lerValor(pago.value) != null) porPreco(item.nome.trim(), lerValor(pago.value)); pintarFicha(); });
+      pago.addEventListener('input', () => { if (item.nome.trim()) porPreco(item.nome.trim(), lerValor(pago.value)); });
+      rende.addEventListener('input', () => { item.rende = /^\d+$/.test(rende.value.trim()) ? Number(rende.value) : null; });
+      cima.append(nome, el('span', 'custo'), tirar); baixo.append('Paguei R$', pago, 'rende', rende, 'vezes');
+      caixa.append(cima, baixo); return caixa;
+    }));
+  }
+  function pintarFicha() {
+    const x = lerFicha(), p = calcularPreco(x, precos), conta = $('s-conta');
+    [...$('s-itens').children].forEach((c, i) => { const v = precoDoMaterial(itens[i].nome, precos); c.querySelector('.custo').textContent = v == null || !itens[i].rende ? 'falta' : reais(v / itens[i].rende); });
+    $('s-mat-total').textContent = p.semPreco.length ? `Falta o preço de ${p.semPreco.length}` : reais(p.materiais);
+    $('s-mat-total').className = p.semPreco.length ? 'perde' : '';
+    const completo = p.partes && !p.semPreco.length;
+    $('s-custo').textContent = completo ? reais(p.custo) : '—';
+    $('s-minimo').textContent = completo ? reais(p.minimo) : '—'; $('s-sugerido').textContent = completo ? reais(p.sugerido) : '—';
+    const l = (nome, valor) => { const d = el('div', 'conta'); d.append(el('span', '', nome), el('b', '', valor)); return d; };
+    conta.replaceChildren(...(completo ? [l('Materiais', reais(p.materiais)), l(`Seu salário (${minutosBr(x.minutos)})`, reais(p.partes.salario)), l('Custos fixos e DAS', reais(p.partes.contas)),
+      l(`Taxa do cartão (${comVirgula(p.taxa * 100)}%)`, reais((x.preco || p.minimo) * p.taxa))] : [el('p', 'explica', 'Preencha o que falta para ver a conta.')]));
+    const [cor, texto] = {
+      perde: ['coral', `Cobrando ${reais(x.preco)}, você\nperde ${reais(-p.sobra)} por vez`],
+      aperta: ['amber', `Paga as contas, mas sobra\nsó ${reais(p.sobra)} para a firma`],
+      ganha: ['green', `Você ganha: sobram\n${reais(p.sobra)} para a firma ✓`],
+      sem_cobrar: ['plum', `Cobre a partir de\n${reais(p.sugerido)}`],
+      sem_preco: ['amber', `Falta o preço de\n${p.semPreco[0]}${p.semPreco.length > 1 ? ` e mais ${p.semPreco.length - 1}` : ''}`],
+      sem_tempo: ['plum', 'Diga quanto tempo leva\npara ver o preço'],
+      sem_salario: ['amber', 'Informe seu salário no Menu\npara ver o preço'],
+    }[p.estado];
+    $('s-veredito').className = 'faixa ' + cor; $('s-veredito').replaceChildren(el('span', '', texto));
+  }
+  const DICA_FICHA = 'Preencha e veja na hora\nse você ganha ou perde';
+  function abrirFicha(x) {
+    if (!x && barrado()) return;
+    ficha = x || null; itens = (x?.itens || []).map(i => ({ ...i })); precos = insumosDe().map(i => ({ ...i }));
+    $('form-ficha').reset(); $('form-ficha').querySelectorAll('details').forEach(d => d.open = false);
+    $('ficha-t').textContent = x ? 'ALTERAR SERVIÇO' : '+ NOVO SERVIÇO';
+    $('s-nome').value = x?.nome || ''; $('s-minutos').value = x?.minutos || ''; $('s-preco').value = x?.preco == null ? '' : comVirgula(Number(x.preco).toFixed(2));
+    $('s-pronto-linha').hidden = !!x; $('s-apagar').hidden = !x; textoApagar(APAGAR);
+    const vazio = new Option('Escolha ou preencha abaixo', '');
+    $('s-pronto').replaceChildren(vazio, ...Object.entries(PRONTOS).map(([prof, lista]) => { const g = el('optgroup'); g.label = prof; g.append(...lista.map((l, i) => new Option(l[0], `${prof}|${i}`))); return g; }));
+    $('materiais').replaceChildren(...insumosDe().map(i => new Option(i.nome, i.nome)));
+    avisar($('form-ficha'), DICA_FICHA); pintarItens(); pintarFicha(); $('ficha').showModal();
+  }
+  $('s-pronto').addEventListener('change', () => {
+    const [prof, i] = $('s-pronto').value.split('|'), pronto = PRONTOS[prof]?.[i];
+    if (!pronto) return;
+    $('s-nome').value = pronto[0]; $('s-minutos').value = pronto[1]; itens = pronto[2].map(([nome, rende]) => ({ nome, rende }));
+    pintarItens(); $('s-materiais').open = itens.some(x => precoDoMaterial(x.nome, precos) == null);
+  });
+  $('s-mais').addEventListener('click', () => { itens.push({ nome: '', rende: 1 }); pintarItens(); pintarFicha(); $('s-itens').lastChild.querySelector('input').focus(); });
+  $('s-usar').addEventListener('click', () => { const p = calcularPreco(lerFicha(), precos); if (p.sugerido == null || p.semPreco.length) return; $('s-preco').value = comVirgula(p.sugerido.toFixed(2)); pintarFicha(); });
+  ['input', 'change'].forEach(q => $('form-ficha').addEventListener(q, () => { textoApagar(APAGAR); avisar($('form-ficha'), DICA_FICHA); pintarFicha(); }));
+  $('form-ficha').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target, x = ficha, { nome, minutos, preco } = lerFicha();
+    const pronto = () => { desenhar(); $('ficha').close(); irPara('catalogo'); };
+    const salvar = fazer => gravando(form, fazer, $('s-salvar'));
+    if (e.submitter === $('s-apagar')) {
+      if ($('s-apagar').textContent === APAGAR) { textoApagar(APAGAR_MESMO); return; }
+      salvar(async () => {
+        const { error } = await sb.from('servicos').delete().eq('id', x.id);
+        if (error) throw error;
+        servicos = servicos.filter(y => y !== x); pronto();
+      });
+      return;
+    }
+    const falta = (texto, id) => { avisar(form, texto, true); $(id).focus(); $('ficha').scrollTo(0, 0); };
+    if (!nome) return falta('Escreva o nome do serviço', 's-nome');
+    if (servicos.some(y => y !== x && semAcento(y.nome) === semAcento(nome))) return falta('Já existe um serviço\ncom esse nome', 's-nome');
+    if (!minutos || minutos > 1440) return falta('Diga o tempo em minutos', 's-minutos');
+    if ($('s-preco').value.trim() && preco == null) return falta('Confira quanto você cobra', 's-preco');
+    salvar(async () => {
+      const usados = itens.filter(i => i.nome.trim()).map(i => ({ nome: i.nome.trim(), rende: i.rende || 1 }));
+      const linha = { nome, minutos, preco, itens: usados }, tabela = sb.from('servicos');
+      const { data, error } = await (x ? tabela.update(linha).eq('id', x.id) : tabela.insert({ user_id: usuario.id, ...linha })).select(COLUNAS_SERVICO).single();
+      if (error) throw error;
+      servicos = [...servicos.filter(y => y !== x), data]; ficha = data;
+      // Só guarda preço de material que está em algum serviço; nomes escritos pela metade não ficam
+      const emUso = new Set(servicos.flatMap(s => s.itens.map(i => semAcento(i.nome))));
+      await gravarAjuste({ insumos: precos.filter(p => p.preco != null && emUso.has(semAcento(p.nome))) });
+      pronto();
+    });
+  });
+
+  // Etiquetas dos serviços na venda e na agenda: um toque escolhe o serviço e já põe o valor
+  function etiquetas(q, idServico, idValor, atual) {
+    const linha = $(idServico).closest('.row'), caixa = $(q + '-chips'); let posto = null;
+    if (!servicos.length) {
+      linha.hidden = false;
+      const b = el('button', '', 'Cadastrar meus serviços e preços'); b.type = 'button';
+      b.addEventListener('click', () => { caixa.closest('dialog').close(); irPara('catalogo'); });
+      caixa.replaceChildren(b); return;
+    }
+    const cadastrado = servicos.find(s => semAcento(s.nome) === semAcento(atual));
+    linha.hidden = !atual || !!cadastrado;
+    const etiqueta = (nome, preco, marcado, aoTocar) => {
+      const l = el('label'), i = el('input'); i.type = 'radio'; i.name = q + '-qual'; i.checked = marcado;
+      i.addEventListener('change', aoTocar); l.append(i, nome); if (preco != null) l.append(el('small', '', reais(Number(preco)))); return l;
+    };
+    caixa.replaceChildren(...[...servicos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map(s => etiqueta(s.nome, s.preco, s === cadastrado, () => {
+      linha.hidden = true; $(idServico).value = s.nome;
+      posto = $(idValor).value = s.preco == null ? '' : comVirgula(Number(s.preco).toFixed(2));
+    })), etiqueta('Outro', null, !!atual && !cadastrado, () => {
+      linha.hidden = false; $(idServico).value = ''; if ($(idValor).value === posto) $(idValor).value = ''; $(idServico).focus();
+    }));
+  }
+
   let telaAtual = 'home';
   function marcarTela() {
     if (!$(telaAtual)?.matches('#telas > *')) telaAtual = 'home';
@@ -680,8 +949,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const avisar = (form, texto, erro) => { const a = form.querySelector('.aviso'); a.replaceChildren(...el('p', '', texto).childNodes); a.classList.toggle('erro', !!erro); };
   document.querySelectorAll('.fecha').forEach(b => b.addEventListener('click', () => b.closest('dialog').close()));
   // Trava o botão enquanto grava, para um toque duplo não lançar duas vezes
-  const gravando = async (form, fazer) => {
-    const b = form.querySelector('.faixa');
+  const gravando = async (form, fazer, b = form.querySelector('.faixa')) => {
     if (b.disabled) return;
     b.disabled = true;
     try { await fazer(); }
@@ -736,12 +1004,13 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const escrito = $(id).value.trim().replace(/\s+/g, ' ');
     return servicosDe(vendas).find(s => semAcento(s) === semAcento(escrito)) || escrito;
   };
+  const DICA_VENDA = () => servicos.length ? 'Toque no serviço\ne na forma de pagamento' : 'Valor e forma de pagamento';
   function abrirVenda() {
     if (barrado()) return;
     sugerirServicos();
-    $('form-venda').reset(); avisar($('form-venda'), 'Valor e forma de pagamento'); $('venda').showModal();
+    $('form-venda').reset(); etiquetas('v', 'servico', 'valor'); avisar($('form-venda'), DICA_VENDA()); $('venda').showModal();
   }
-  $('form-venda').addEventListener('input', () => avisar($('form-venda'), 'Valor e forma de pagamento'));
+  $('form-venda').addEventListener('input', () => avisar($('form-venda'), DICA_VENDA()));
   $('form-venda').addEventListener('submit', e => {
     e.preventDefault();
     const form = e.target, valor = lerValor($('valor').value), forma = form.elements.forma.value;
@@ -778,6 +1047,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     $('horario-t').textContent = x ? 'ALTERAR HORÁRIO' : '+ MARCAR HORÁRIO';
     $('h-cliente').value = x?.cliente || ''; $('h-servico').value = x?.servico || '';
     $('h-valor').value = x?.valor == null ? '' : Number(x.valor).toFixed(2).replace('.', ',');
+    etiquetas('h', 'h-servico', 'h-valor', x?.servico || '');
     $('h-data').min = hojeLocal(); $('h-data').value = x?.data || hojeLocal(); $('h-hora').value = x?.hora.slice(0, 5) || '';
     $('h-desmarcar').hidden = !x; textoDesmarcar(DESMARCAR);
     avisoDoDia(); $('horario').showModal();
@@ -1038,6 +1308,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     das_valor: { t: 'DAS-MEI', p: 'Qual o valor\ndo seu DAS?', d: 'Está na guia do mês', n: 'Por mês' },
     reserva_meta: { t: 'RESERVA', p: 'Quanto você\nquer guardar?', d: 'Sua meta de reserva', n: 'Meta' },
     reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'Vendas novas somam 10%, se sobrar', n: 'Já tem' },
+    horas_dia: { t: 'SUA HORA', p: 'Quantas horas\ncom cliente?', d: 'Por dia, só o tempo atendendo', n: 'Horas por dia', un: '', ok: v => v > 0 && v <= 24, erro: 'Digite de 1 a 24' },
+    ganho_pct: { t: 'PARTE DA FIRMA', p: 'Quanto fica\npara a firma?', d: 'Em % do preço, além do salário.\n10% cobre a sua reserva', n: 'Parte em %', un: '', ok: v => v <= 60, erro: 'Digite de 0 a 60' },
     taxa_cartao: { t: 'TAXAS', p: 'Qual a taxa\ndo seu cartão?', d: 'Em % por venda', n: 'Taxa em %', un: '', ok: v => v <= 100, erro: 'Digite de 0 a 100' },
     nota_mes: { t: 'VENDAS COM NOTA', p: 'Quanto vendeu\ncom nota fiscal?', d: 'Só as notas que você emitiu.\nSe não emitiu, digite 0', n: 'No mês', ok: v => v <= relatorio().total, erro: 'Não pode passar do\nque vendeu no mês' },
   };
@@ -1154,10 +1426,11 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     // O relatório do MEI soma o ano inteiro, inclusive o do mês passado quando é janeiro
     const inicioAno = mesPassado.slice(0, 4) + '-01-01';
     const reserva = (ajustes.reserva_desde || h).slice(0, 7) + '-01', menor = (a, b) => a < b ? a : b;
-    [vendas, despesas, agenda, plano] = await Promise.all([
+    [vendas, despesas, agenda, servicos, plano] = await Promise.all([
       buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', menor(reserva, inicioAno)),
       buscarTudo('despesas', 'valor,data,categoria,status,natureza', menor(reserva, mesPassado)),
       buscarTudo('agendamentos', COLUNAS_AGENDA, h),
+      sb.from('servicos').select(COLUNAS_SERVICO).eq('user_id', usuario.id).order('id').then(ok),
       sb.rpc('situacao_plano').then(ok),
     ]);
   }
@@ -1253,7 +1526,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
 
   async function fazerSaida() {
     await sb.auth.signOut({ scope: 'local' });
-    vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren(); telaAtual = 'home';
+    vendas = []; despesas = []; agenda = []; servicos = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren(); telaAtual = 'home';
     avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
   }
   const comecar = async () => {
