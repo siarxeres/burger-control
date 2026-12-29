@@ -693,9 +693,9 @@ tbody tr:hover td{background:var(--surface2)}
       <!-- BANNER TRIAL -->
       <div class="trial-banner" id="trial-banner">
         <div class="trial-banner-text">
-          🎁 <span>Você está no <strong>período de teste gratuito</strong> — <span id="trial-dias" class="trial-banner-days"></span> dias restantes. Após esse período, alguns recursos serão limitados.</span>
+          🎁 <span>Você está no <strong>período de teste gratuito</strong> — <span id="trial-dias" class="trial-banner-days"></span> dias restantes. Depois, você continua vendo tudo, mas só lança com assinatura.</span>
         </div>
-        <a href="/pricing.html" class="trial-banner-link">⬆ Fazer upgrade</a>
+        <a href="/pricing.html" class="trial-banner-link">⬆ Assinar</a>
       </div>
 
       <!-- BANNER DESTAQUE -->
@@ -714,8 +714,8 @@ tbody tr:hover td{background:var(--surface2)}
         <!-- DASHBOARD -->
         <div class="page active" id="page-dashboard">
           <div id="banner-upgrade" style="display:none;background:#fff3ee;border:.5px solid rgba(216,90,48,.3);border-radius:var(--r);padding:12px 16px;margin-bottom:18px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-            <span style="font-size:13px;color:var(--accent);font-weight:500">Você está no plano <strong>Grátis</strong> — evolua para o Starter a partir de <span id="banner-preco-starter">R$ 19,90</span>/mês</span>
-            <a href="/pricing.html" style="padding:6px 14px;background:var(--accent);color:#fff;border-radius:var(--rs);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0">Ver planos &#8599;</a>
+            <span style="font-size:13px;color:var(--accent);font-weight:500">Você está no plano <strong>Grátis</strong> — assine o Minha Firma por <span id="banner-preco-starter">R$ 29,00</span>/mês</span>
+            <a href="/pricing.html" style="padding:6px 14px;background:var(--accent);color:#fff;border-radius:var(--rs);font-size:12px;font-weight:700;text-decoration:none;white-space:nowrap;flex-shrink:0">Ver preço &#8599;</a>
           </div>
           <div class="dash-header">
             <div>
@@ -1229,38 +1229,31 @@ let currentPlano = null;
 let emRecuperacaoSenha = false;
 let _realtimePlanoChannel = null;
 
+// Situação do plano, a mesma das telas novas: livre, teste, teste_fim, pago ou vencido
+let situacao = null;
+const semPlano = () => ['teste_fim','vencido'].includes(situacao?.estado);
+
 function showTrialBanner(){
-  if(isAdmin()) return;
-  const plano = currentProfile?.plano || 'gratis';
-  if(plano !== 'gratis') return;
   const banner = document.getElementById('trial-banner');
   if(!banner) return;
-
-  if(checkTrialExpirado()){
+  banner.classList.remove('show');
+  if(isAdmin() || !situacao) return;
+  if(semPlano()){
     banner.innerHTML = `
-      <div class="trial-banner-text">⚠️ <span>Seu <strong>período de avaliação encerrou</strong>. Os recursos do plano Pro estavam disponíveis por 30 dias. <strong>Assine para continuar.</strong></span></div>
-      <a href="/pricing.html" class="trial-banner-link" style="background:#a32d2d">Ver planos</a>`;
+      <div class="trial-banner-text">⚠️ <span>${situacao.estado === 'vencido' ? 'Sua <strong>assinatura venceu</strong>' : 'Seu <strong>teste grátis acabou</strong>'}. Seus dados estão guardados. <strong>Assine para continuar lançando.</strong></span></div>
+      <a href="/pricing" class="trial-banner-link" style="background:#a32d2d">Assinar</a>`;
     banner.style.background = 'linear-gradient(135deg,rgba(163,45,45,0.1),rgba(163,45,45,0.05))';
     banner.style.borderBottomColor = 'rgba(163,45,45,0.3)';
     banner.classList.add('show');
-    return;
+  } else if(situacao.estado === 'teste'){
+    document.getElementById('trial-dias').textContent = situacao.dias;
+    banner.classList.add('show');
   }
-
-  const criado = new Date(currentProfile.created_at);
-  const diasUsados = (new Date() - criado) / (1000*60*60*24);
-  const diasRestantes = Math.max(0, Math.ceil(30 - diasUsados));
-  if(diasRestantes <= 0) return;
-  document.getElementById('trial-dias').textContent = diasRestantes;
-  banner.classList.add('show');
 }
 
 function checkTrialExpirado(){
   if(isAdmin() || !currentProfile) return false;
-  // somente 'gratis' tem trial; planos pagos nunca expiram
-  if(currentProfile.plano !== 'gratis') return false;
-  const criado = new Date(currentProfile.created_at);
-  const dias = (new Date() - criado) / (1000*60*60*24);
-  return dias > 30;
+  return semPlano();
 }
 let despesas = [];
 let todosPlanos = [];
@@ -1314,7 +1307,9 @@ function ilimitado(v){ return !v || v >= 999999; }
 
 // ══ VERIFICAÇÕES DE PLANO ══
 function podeLancar(){
-  if(isAdmin() || !currentPlano) return true;
+  if(isAdmin()) return true;
+  if(semPlano()) return false; // o banco também recusa
+  if(!currentPlano) return true;
   if(ilimitado(currentPlano.max_lancamentos)) return true;
   const meusLanc = despesas.filter(d=>d.user_id===currentUser.id).length;
   return meusLanc < currentPlano.max_lancamentos;
@@ -1333,6 +1328,7 @@ function podeRelatoriosIA(){ return isAdmin() || !!currentPlano?.tem_relatorios_
 function podeExportarCSV(){ return isAdmin() || currentPlano?.tem_export_csv; }
 function podeDASN(){ return isAdmin() || !!currentPlano?.tem_dasn; }
 function podeFinanceiroPessoal(){ return isAdmin() || !!currentPlano?.tem_financeiro_pessoal; }
+const avisarLimite = () => alertPlano(semPlano() ? 'Lançar' : `Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`);
 function alertPlano(recurso){
   // Remove existing alert if any
   const existing = document.getElementById('plano-alert-banner');
@@ -1346,8 +1342,8 @@ function alertPlano(recurso){
       <div style="font-size:13px;font-weight:600">🔒 Recurso bloqueado</div>
       <button onclick="this.parentElement.parentElement.remove()" style="background:none;border:none;cursor:pointer;color:var(--muted);font-size:16px;line-height:1">×</button>
     </div>
-    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">"${recurso}" não está disponível no plano <strong>${currentPlano?.nome||'atual'}</strong>.</div>
-    <a href="/pricing.html" target="_blank" style="display:block;text-align:center;padding:8px;background:var(--accent);color:#fff;border-radius:var(--rs);font-size:13px;font-weight:600;text-decoration:none">⬆ Ver planos e fazer upgrade</a>`;
+    <div style="font-size:12px;color:var(--muted);margin-bottom:12px">"${recurso}" não está disponível ${semPlano() ? 'sem assinatura. Seus dados estão guardados.' : `no plano <strong>${currentPlano?.nome||'atual'}</strong>.`}</div>
+    <a href="/pricing.html" target="_blank" style="display:block;text-align:center;padding:8px;background:var(--accent);color:#fff;border-radius:var(--rs);font-size:13px;font-weight:600;text-decoration:none">⬆ Assinar</a>`;
   document.body.appendChild(banner);
   setTimeout(() => banner.remove(), 6000);
 }
@@ -1549,9 +1545,10 @@ async function loadProfile(){
 async function loadPlanos(){
   const { data } = await sb.from('planos').select('*').order('ordem');
   if(data) todosPlanos = data;
+  situacao = (await sb.rpc('situacao_plano')).data || null;
   const planoId = currentProfile?.plano || 'gratis';
   currentPlano = todosPlanos.find(p=>p.id===planoId) || null;
-  // Trial ativo (gratis + < 30 dias): tudo liberado
+  // Em teste (14 dias): tudo liberado
   if(!isAdmin() && currentProfile?.plano === 'gratis' && !checkTrialExpirado()){
     currentPlano = {
       ...currentPlano,
@@ -1607,10 +1604,10 @@ async function loadReceitas(){
   if(!error) receitas = data || [];
 }
 
-function getPrecoStarterFormatado() {
-  const starter = todosPlanos.find(p => p.id === 'starter');
-  if (!starter?.preco_mensal) return 'R$ 19,90';
-  return 'R$ ' + Number(starter.preco_mensal).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function getPrecoFormatado() {
+  const plano = todosPlanos.find(p => p.id === 'mei');
+  if (!plano?.preco_mensal) return 'R$ 29,00';
+  return 'R$ ' + Number(plano.preco_mensal).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
 // ── ONBOARDING ──
@@ -1749,7 +1746,7 @@ function initApp(){
   const bannerUpgrade = document.getElementById('banner-upgrade');
   if(bannerUpgrade) bannerUpgrade.style.display = (!isAdmin() && currentProfile?.plano === 'gratis') ? 'flex' : 'none';
   const elPrecoStarter = document.getElementById('banner-preco-starter');
-  if(elPrecoStarter) elPrecoStarter.textContent = getPrecoStarterFormatado();
+  if(elPrecoStarter) elPrecoStarter.textContent = getPrecoFormatado();
   document.getElementById('f-data').value = new Date().toISOString().split('T')[0];
   populateCCSelects();
   populateUserFilter();
@@ -1989,7 +1986,7 @@ async function salvarDespesa(){
     if(!confirma) return;
   }
   // Verificações de plano
-  if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+  if(!podeLancar()){ avisarLimite(); return; }
   if(!podeUsarCC(cc)){ alertPlano(`Limite de ${currentPlano?.max_cc} centros de custo atingido`); return; }
 
   const item = {
@@ -2925,14 +2922,13 @@ function updateFooter(){
              <div style="height:100%;width:${pct}%;background:${pct>80?'#d85a30':'#639922'};border-radius:2px;transition:width .3s"></div>
            </div>`;
     }
-    // Botão de upgrade — não mostra para Enterprise
+    // Botão de assinar: só para quem não tem plano pago
     const upgradeEl = document.getElementById('sf-upgrade');
     if(upgradeEl){
-      if(currentPlano.id !== 'enterprise'){
-        const proximoPlano = currentPlano.id === 'gratis' ? 'Starter' : currentPlano.id === 'starter' ? 'Pro' : 'Enterprise';
+      if(currentPlano.id === 'gratis' || semPlano()){
         upgradeEl.innerHTML = `
           <a href="/pricing.html" target="_blank" style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:10px;padding:8px;background:var(--accent-bg);border:.5px solid var(--accent);border-radius:var(--rs);font-size:12px;font-weight:600;color:var(--accent);text-decoration:none;transition:background .15s" onmouseover="this.style.background='rgba(216,90,48,0.15)'" onmouseout="this.style.background='var(--accent-bg)'">
-            ⬆ Upgrade para ${proximoPlano}
+            ⬆ Assinar por ${getPrecoFormatado()}/mês
           </a>`;
       } else {
         upgradeEl.innerHTML = '';
@@ -3136,7 +3132,7 @@ async function confirmarCSVImport(){
 
   if(!selecionados.length){ toast('⚠ Selecione ao menos um lançamento.'); return; }
   // Verificações de plano
-  if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+  if(!podeLancar()){ avisarLimite(); return; }
 
   const btn = document.querySelector('[onclick="confirmarCSVImport()"]');
   btn.disabled = true;
@@ -3372,7 +3368,7 @@ async function salvarPessoal(){
     if(!confirma) return;
   }
   // Verificações de plano
-  if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+  if(!podeLancar()){ avisarLimite(); return; }
 
   const item = {
     user_id: currentUser.id, tipo, descricao, categoria, valor, data,
@@ -3672,7 +3668,7 @@ function openModalReceita(editId = null){
     if(!confirma) return;
   }
   // Verificações de plano
-  if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+  if(!podeLancar()){ avisarLimite(); return; }
   const descricaoFinal = descricao || 'Receita';
   const categoriaFinal = categoria || 'Não categorizado';
   const item = {
@@ -4290,7 +4286,7 @@ async function salvarOrcamento(orcId){
 
   if(recAtivo && recQtd > 1){
     // Cota verificada apenas para criação (INSERTs), nunca para edição
-    if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+    if(!podeLancar()){ avisarLimite(); return; }
     let m = mes, a = ano, criados = 0, pulados = 0;
     for(let i = 0; i < recQtd; i++){
       const jaExiste = orcamentos.some(o =>
@@ -4338,7 +4334,7 @@ async function salvarOrcamento(orcId){
     if(idx>=0) orcamentos[idx] = {...orcamentos[idx], ...item};
   } else {
     // INSERT: cota verificada apenas aqui
-    if(!podeLancar()){ alertPlano(`Limite de ${currentPlano?.max_lancamentos} lançamentos/mês atingido`); return; }
+    if(!podeLancar()){ avisarLimite(); return; }
     const { data, error } = await sb.from('orcamentos').insert(item).select().single();
     if(error){toast('❌ Erro: '+error.message);return;}
     orcamentos.push(data);

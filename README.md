@@ -51,7 +51,7 @@ Sem bundler ou NPM — dependências via CDN (Supabase JS v2, Chart.js v4).
 
 Nos planos antigos, a coluna Anual é o valor por mês. O plano `mei` (decisão de 29/12/2026) tem 30 leituras de nota por mês e 14 dias grátis, e é o único que vence: vale até `profiles.pago_ate`.
 
-Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a janela; após 30 dias vira Grátis restrito). Planos pagos antigos (Starter/Pro/Enterprise) nunca expiram. Recursos têm *gates* por plano (ex.: scan IA bloqueado no Grátis expirado).
+Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); depois dele a pessoa vê tudo, mas não lança. Planos antigos (Starter/Pro/Enterprise) deixaram de ser vendidos (`planos.ativo = false`); quem já tinha um continua como estava, sem vencer. Recursos têm *gates* por plano (ex.: scan IA bloqueado no Grátis expirado).
 
 ---
 
@@ -60,7 +60,7 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
 ### Arquivos HTML (rotas no `vercel.json`)
 - `/*` → `public/index.html` — app principal (SPA)
 - `/beta` → `public/beta.html` — landing do programa beta com formulário
-- `/pricing` → `public/pricing.html` — planos e preços
+- `/pricing` → `public/pricing.html` — o plano de R$ 29, com botão para `/novo`
 - `/admin` → `public/admin.html` — painel administrativo (acesso: https://minhafirma.app/admin — login próprio)
 - `/novo` → `public/novo.html` — telas novas do Minha Firma para prestadores de serviço (9 telas), em construção; usa o mesmo login e banco do app principal, que continua igual em `/`
 - `/obrigado` → `public/obrigado.html` — página de confirmação pós-pagamento (destino do link de retorno do Asaas)
@@ -129,16 +129,16 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
    - **Custos fixos** = valor informado; se não houver, a soma das despesas de custo fixo/imposto lançadas no mês (sem a categoria Impostos quando o DAS está informado)
    - **Bolsos**: o que sobrou vai para reserva (10% das vendas), contas (custos fixos + DAS), salário e, por fim, firma
 
-8. **Plano e teste grátis** (botão "Plano" na tela 1): a função `situacao_plano()` do banco diz se a pessoa está em teste (14 dias), em dia ou vencida. Quem já tinha conta ganhou 14 dias a partir de 29/12/2026 (`fim_do_teste`). Acabado o teste ou vencida a assinatura, a pessoa vê tudo, mas não lança venda, nota nem horário novo. "Assinar com Pix" chama `/api/asaas`
+8. **Plano e teste grátis** (botão "Plano" na tela 1): a função `situacao_plano()` do banco diz se a pessoa está em teste (14 dias), em dia ou vencida. Quem já tinha conta ganhou 14 dias a partir de 29/12/2026 (`fim_do_teste`). Acabado o teste ou vencida a assinatura, a pessoa vê tudo, mas não lança venda, nota nem horário novo. O banco também recusa (`pode_lancar()`, regras `so_com_plano`), nos dois apps. "Assinar com Pix" chama `/api/asaas`
 9. **Contagem da IA**: `/api/claude` registra cada chamada em `uso_ia` (`usar_ia`) antes de gastar e devolve se a IA falhar. Vale para os dois apps: 30 por mês no plano `mei` e no teste; nos planos antigos, leituras + relatórios do plano; sem limite para admin. Passado o limite, o XML ainda é lido, sem separar por categoria
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
-2. `/pricing` → escolhe plano + ciclo (mensal/anual)
-3. Escolhe método (PIX ou Boleto — cartão desativado na UI) → frontend envia para `/api/asaas`, que exige login e busca o preço na tabela `planos`
+2. `/pricing` mostra o plano único e leva para `/novo`
+3. Em "Meu plano", escolhe mês ou ano → o app envia para `/api/asaas`, que exige login e busca o preço na tabela `planos`
 4. Asaas cria customer + assinatura, retorna `paymentLink`; quem já tem assinatura recebe o link da cobrança em aberto, sem criar outra
 5. Cliente paga no link do Asaas → redirecionado para `/obrigado`
-6. Webhook `/api/webhook-asaas` recebe `PAYMENT_CONFIRMED` → atualiza `profiles.plano` e `profiles.pago_ate` (vencimento + 1 mês ou 1 ano + 5 dias de tolerância)
+6. Webhook `/api/webhook-asaas` recebe `PAYMENT_CONFIRMED` → atualiza `profiles.plano` e `profiles.pago_ate` (vencimento + 1 mês ou 1 ano + 5 dias de tolerância). `PAYMENT_REFUNDED` (devolução total) encerra o acesso no mesmo dia e cancela a assinatura, se não houver outro pagamento valendo; os dados ficam guardados. Devolução parcial não muda nada
 7. App detecta a mudança via Supabase Realtime (`postgres_changes` em `profiles`) → chama `loadPlanos()` + `initApp()` + exibe toast; sem reload manual
 
 ---
@@ -210,13 +210,13 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
 
 ## Pendências
 
-- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; trocar a página inicial e a `/pricing`, que ainda mostra os planos antigos; validar o plano `mei` com um pagamento real.
+- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; trocar a página inicial; validar o plano `mei` com um pagamento real.
 
 - ⬜ **Downgrade automático por inadimplência** — resolvido no plano `mei` (29/12/2026, por `pago_ate`); falta nos planos antigos. Texto original: hoje o webhook do Asaas (`webhook-asaas.js`) só **sobe** o plano ao confirmar pagamento; não há mecanismo que **desça** quando o cliente para de pagar. Regra desejada: "cliente que não paga por ~1 mês volta automaticamente para Grátis, sem perder os dados lançados (poderá voltar a pagar e reencontrar tudo)". Implementação: reagir a eventos de cancelamento/atraso do Asaas (ex.: `PAYMENT_OVERDUE`, `SUBSCRIPTION_DELETED`) e setar `plano='gratis'`. Mexe em pagamento e dado de usuário — tratar como workstream próprio com autorização explícita. O teste de reversão das contas UDSHOP/CONECTADOSCPA fica para quando esse mecanismo existir (foram rebaixadas manualmente em 24/06/2026).
 - ⬜ **Etapa 2 do orçamento — versão limitada no Grátis vs completa no pago (frente estratégica, junto do redesenho de planos)** — a Etapa 1 liberou o orçamento completo e igual para todos os planos. Como isso tirou um diferencial do Enterprise, a Etapa 2 deve definir uma versão **limitada** do orçamento no Grátis (prova o conceito) e completa nos pagos (poder total) — meio-termo para manter a porta de entrada universal sem perder o orçamento como diferencial. Decisão do **limite** (quantas categorias? quantos meses? algum recurso só no pago?) ainda não tomada — não definir no impulso; tratar junto do **redesenho de planos** (fronteira grátis vs pago) e idealmente após observação de ativação ao vivo. Avaliar também se o limite de 10 lançamentos do Grátis atrita com a estratégia de ativação.
 - ⬜ **Categorias guiadas no orçamento — natureza contábil + condução do usuário (frente registrada 03/07/2026)** — evolução da "frente arquitetural grande" (alinhamento Orçamento × Despesa × Resumo). Objetivo: fazer orçamento e despesa usarem os dois níveis (centro de custo + categoria) e o Resumo classificar corretamente, sem sobrecarregar o dono com parametrização. Desenho acordado: (1) Categoria vira dado real — tabela categorias no Supabase, ligada ao centro de custo, com CRUD no admin; cada categoria carrega um campo natureza (CMV / Custo Fixo / Custo Variável / Imposto). (2) Catálogo default de fábrica — categorias comuns de food service já vêm prontas com centro + natureza definidos (Carne→Cozinha→CMV, Aluguel→Ocupação→Fixo, Taxa cartão→Vendas→Variável, DAS→Impostos→Imposto, etc.); o dono não parametriza o que nunca varia. (3) Condução interativa — só quando o dono cria algo fora do catálogo, o app pergunta em linguagem simples ("isso é ingrediente que vira comida / conta fixa / taxa sobre vendas / imposto?") e traduz para a natureza internamente, sem expor "CMV". (4) O Resumo do Mês passa a classificar por natureza (não por listas de nomes hardcoded), e o casamento orçado × realizado passa a comparar o par centro+categoria. Princípio (definido pelo dono): sistema não pode ficar grande/burocrático — deve ser usual e rico em informação; defaults resolvem 80-90% sem toque do usuário. Tratar como projeto faseado, mapa fechado antes da obra — mexe em renderDRE (cálculo de lucro), sensível. Registrado como não-urgente: priorizar frentes que destravam monetização primeiro.
 
-- ⬜ **Trial baseado em `created_at` é frágil (melhoria futura)** — a janela de 30 dias do trial usa `currentProfile.created_at`, que pode mudar (upsert no signup, trigger do Supabase, edição manual) e reabrir o trial sem querer. Ideal: criar campo dedicado `trial_started_at` em `profiles` que é gravado uma única vez no signup e nunca atualizado. Mudança de schema + lógica simples — planejar como workstream separado.
+- ⬜ **Trial baseado em `created_at` é frágil (melhoria futura)** — a janela de 14 dias do teste usa `profiles.created_at`, que pode mudar (upsert no signup, trigger do Supabase, edição manual) e reabrir o trial sem querer. Ideal: criar campo dedicado `trial_started_at` em `profiles` que é gravado uma única vez no signup e nunca atualizado. Mudança de schema + lógica simples — planejar como workstream separado.
 
 - ⬜ **Furos menores do funil ainda abertos** — (a) **E-mail duplicado:** cliente recebe dois emails ao pagar (Asaas nativo + Resend branded) — confirmado ao vivo no teste de 23/06/2026; desligar o aviso do Asaas em Meus Clientes → Cliente → Notificações → desmarcar "Avisar quando pagamentos forem confirmados". (b) **Sem tela de cancelamento no app:** hoje o cliente só cancela a assinatura pelo painel do Asaas, não há fluxo self-service no app. (c) **`doSignup` não salva `plano='gratis'` no DB:** campo fica `NULL`, tratado por fallback `|| 'gratis'` em todo o código — funciona mas é frágil; corrigir no `upsert` do signup. (d) **Cartão de crédito real (tokenização):** adiado; priorizar quando houver demanda real de clientes.
 
