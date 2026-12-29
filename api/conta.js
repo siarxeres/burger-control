@@ -25,11 +25,15 @@ export default async function handler(req, res) {
     if (!pode) return res.status(429).json({ codigo: 'rate_limit' });
 
     const nomeLimpo = String(nome || '').trim().slice(0, 80);
+    const agora = new Date().toISOString();
+    // WhatsApp é opcional; o app confere de novo ao gravar. Os aceites levam a data do servidor
+    const zap = /^\d{10,11}$/.test(req.body?.whatsapp || '') ? req.body.whatsapp : null;
+    const dadosConta = { ...(nomeLimpo && { full_name: nomeLimpo }), ...(zap && { whatsapp: zap, ...(req.body.avisos === true && { avisos_em: agora }) }), ...(req.body?.consultoria === true && { consultoria_em: agora }) };
     const resp = await fetch(`${url}/auth/v1/admin/generate_link`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', apikey: chave, Authorization: `Bearer ${chave}` },
       body: JSON.stringify(acao === 'criar'
-        ? { type: 'signup', email, password: senha, ...(nomeLimpo && { data: { full_name: nomeLimpo } }) }
+        ? { type: 'signup', email, password: senha, data: dadosConta }
         : { type: 'recovery', email }),
       signal: AbortSignal.timeout(8000),
     });
