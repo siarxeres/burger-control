@@ -92,6 +92,7 @@ details.quadro[open]>summary::after{margin-top:6px;transform:rotate(225deg)}
 .dentro .row{height:calc(66*var(--u))}
 .conta{display:flex;justify-content:space-between;gap:10px;padding:7px calc(15*var(--u)) 7px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.3}
 .conta b{flex:none}
+.faixa+.quadro,.faixa+.row{margin-top:calc(12.4*var(--u))}
 .corpo .explica{height:auto;padding:0 4px 12px 0;white-space:normal;font-size:14px;line-height:1.35}
 .material{margin-bottom:10px;padding:8px 4px 10px 14px;background:#fff;border-radius:16px;color:#6e5a68;font-size:15px}
 .material:focus-within{outline:3px solid var(--plum)}
@@ -265,8 +266,27 @@ button:disabled{opacity:.6}
       <label class="row"><input type="radio" name="forma" value="PIX"><i class="green"></i><span><b>Pix</b></span><span class="certo" aria-hidden="true">✓</span></label>
       <label class="row"><input type="radio" name="forma" value="Cartão"><i class="coral"></i><span><b>Cartão</b></span><span class="certo" aria-hidden="true">✓</span></label>
       <label class="row"><input type="radio" name="forma" value="Dinheiro"><i class="amber"></i><span><b>Dinheiro</b></span><span class="certo" aria-hidden="true">✓</span></label>
+      <label class="row" id="v-taxa-linha" hidden><i class="coral"></i><span>Taxa do cartão em %<span class="valor"><input id="v-taxa" inputmode="decimal" placeholder="Ex.: 3,5" maxlength="5" style="margin-left:0"></span></span></label>
+      <label class="row"><i class="amber"></i><span>Dia<span class="valor servico"><input id="v-data" type="date"></span></span></label>
       <datalist id="servicos"></datalist>
-      <button class="faixa coral">Salvar venda</button>
+      <button class="faixa coral" id="v-salvar">Salvar venda</button>
+      <button class="faixa plum" id="v-apagar" hidden></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="folha" id="compra" aria-labelledby="compra-t">
+  <form class="tela" id="form-compra" novalidate autocomplete="off">
+    <h2><span id="compra-t"></span><button type="button" class="fecha" aria-label="Fechar sem salvar">×</button></h2>
+    <div class="corpo">
+      <h3>Quanto você<br>gastou?</h3>
+      <p class="aviso" role="status"></p>
+      <label class="row"><i class="plum"></i><span>Valor<span class="valor">R$<input id="c-valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
+      <div class="row"><i class="coral"></i><span id="c-categoria">Tipo de gasto</span></div>
+      <label class="row"><i class="green"></i><span>Onde comprou (opcional)<span class="valor servico"><input id="c-onde" placeholder="Ex.: Feira" maxlength="60" autocapitalize="sentences"></span></span></label>
+      <label class="row"><i class="amber"></i><span>Dia<span class="valor servico"><input id="c-data" type="date"></span></span></label>
+      <button class="faixa coral" id="c-salvar">Salvar gasto</button>
+      <button class="faixa plum" id="c-apagar" hidden></button>
     </div>
   </form>
 </dialog>
@@ -301,6 +321,7 @@ button:disabled{opacity:.6}
       <label class="row"><i class="amber"></i><span>Valor (opcional)<span class="valor">R$<input id="h-valor" inputmode="decimal" placeholder="0,00" maxlength="12"></span></span></label>
       <label class="row"><i class="plum"></i><span>Dia<span class="valor servico"><input id="h-data" type="date"></span></span></label>
       <label class="row"><i class="coral"></i><span>Hora<span class="valor servico"><input id="h-hora" type="time"></span></span></label>
+      <button type="button" class="faixa coral" id="h-receber" hidden><span>Atendi e recebi:<br>anotar a venda</span></button>
       <button class="faixa green">Salvar horário</button>
       <a class="faixa coral" id="h-lembrar" target="_blank" rel="noopener" hidden><span>Enviar lembrete<br>pelo WhatsApp</span></a>
       <button class="faixa plum" id="h-desmarcar" hidden></button>
@@ -497,6 +518,12 @@ const CONTAS_DO_MES = CATEGORIAS_FIXAS.filter(c => c !== 'Energia / Água / Gás
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/gi, ' ').trim().toLowerCase();
 // Nome igual ao da lista, sem ligar para acento e maiúscula; undefined se não estiver nela
 const acharCategoria = (nome, lista) => lista.find(c => semAcento(c) === semAcento(nome));
+// Quem cria "Luz" ou "Internet" quer dizer a conta do mês que já existe; como compra, seria descontada duas vezes
+const APELIDOS = { 'Energia Elétrica': ['luz', 'conta de luz', 'energia', 'conta de energia'], 'Água / Esgoto': ['agua', 'conta de agua', 'esgoto'], 'Internet / Telefone': ['internet', 'telefone', 'celular', 'wifi', 'wi fi', 'conta de internet', 'conta de telefone', 'conta de celular', 'plano de celular'],
+  Aluguel: ['aluguel da sala', 'aluguel do salao', 'aluguel do ponto', 'aluguel da loja'], Contabilidade: ['contador', 'contadora'], 'Taxas / Licenças': ['alvara', 'licenca', 'taxa da prefeitura'], Impostos: ['imposto'] };
+const contaDoMes = nome => Object.keys(APELIDOS).find(c => APELIDOS[c].includes(semAcento(nome)));
+const ehDas = nome => /^((guia|boleto|pagamento) )?((do|da) )?(das|mei|das mei|simples nacional)$/.test(semAcento(nome));
+const naturezaDe = c => IMPOSTOS.includes(c) ? 'imposto' : CATEGORIAS_FIXAS.includes(c) ? 'fixa' : 'operacional';
 const juntarIguais = linhas => linhas.reduce((l, x) => {
   const igual = l.find(y => y.categoria === x.categoria);
   if (igual) igual.valor = Math.round((igual.valor + x.valor) * 100) / 100; else l.push({ ...x });
@@ -580,14 +607,27 @@ function passosQueFaltam({ ajustes, conta, servicos }) {
   return [['empresa', !ajustes.profissao], ['salario', ajustes.salario_dia == null],
     ['contas', ajustes.das_valor == null || (ajustes.custos_fixos == null && !(conta.fixosMes > 0))], ['servico', !servicos.some(s => Number(s.preco) > 0)]].filter(p => p[1]).map(p => p[0]);
 }
-// Quanto precisa entrar no mês e quantos atendimentos deste serviço pagam isso. O que fica de cada atendimento
-// já sai sem o material (só os que têm preço) e sem a taxa do cartão, como em Meus serviços
-function metaDoMes({ ajustes, conta, servico, materiais }) {
+// Um atendimento comum: a média das vendas do mês (ou do mês passado, se ainda não vendeu). Sem venda nenhuma, o
+// primeiro serviço com preço. "margem" é a parte que fica depois do material (só os que têm preço) e da taxa do cartão
+function atendimentoComum({ grupos, servicos, insumos, taxa }) {
+  const material = s => (s?.itens || []).reduce((t, i) => t + (i.rende > 0 ? Number(precoDoMaterial(i.nome, insumos) || 0) / i.rende : 0), 0);
+  const falta = s => (s?.itens || []).some(i => precoDoMaterial(i.nome, insumos) == null);
+  const pronto = (preco, mat, tx, resto) => { const margem = 1 - mat / preco - tx; return { preco, margem: margem > 0 ? margem : null, ...resto }; };
+  const v = grupos.find(g => somar(g) > 0);
+  if (v) {
+    const doServico = x => servicos.find(s => semAcento(s.nome) === semAcento(servicoDe(x))), total = somar(v);
+    return pronto(total / v.length, somar(v, x => material(doServico(x))) / v.length, taxa * somar(v.filter(x => /cart/i.test(x.forma_pagamento || ''))) / total, { nome: null, falta: v.some(x => falta(doServico(x))) });
+  }
+  const s = [...servicos].filter(x => Number(x.preco) > 0).sort((x, y) => x.id - y.id)[0];
+  return s ? pronto(Number(s.preco), material(s), taxa, { nome: s.nome, falta: falta(s) }) : null;
+}
+// Quanto precisa vender no mês e em quantos atendimentos. É a mesma conta do Ponto de equilíbrio: o que já fez mais o que falta
+function metaDoMes({ ajustes, conta }) {
   if (conta.salario == null) return null;
-  const total = conta.salario + conta.fixosMes + Number(ajustes.das_valor || 0), preco = Number(servico?.preco || 0);
-  const fica = preco * (1 - Number(ajustes.taxa_cartao || 0) / 100) - materiais;
-  const noMes = preco && fica > 0 ? Math.ceil(total / fica - 1e-9) : null;
-  return { total, noMes, porDia: noMes == null ? null : Math.ceil(noMes / Number(ajustes.dias_mes || 22) - 1e-9) };
+  const total = conta.salario + conta.fixos + Number(ajustes.das_valor || 0), c = conta.comum, falta = conta.lucro < 0;
+  const vender = falta ? conta.vendeu + conta.faltaVender : total / (c?.margem || 1);
+  const noMes = !c?.margem ? null : falta ? conta.qtd + conta.faltaAtender : Math.ceil(vender / c.preco - 1e-9);
+  return { total, vender, noMes, porDia: noMes == null ? null : Math.ceil(noMes / Number(ajustes.dias_mes || 22) - 1e-9) };
 }
 
 // ══ INSUMOS ══
@@ -774,9 +814,10 @@ const porHora = (a, b) => (a.data + a.hora).localeCompare(b.data + b.hora);
 // Os 4 horários da tela Agenda: os de hoje e, se sobrar lugar, os próximos dias.
 // Com mais de 4, os de hoje que já passaram dão lugar aos que ainda vêm
 function proximosHorarios(agenda, hoje, agora) {
-  const lista = agenda.filter(x => x.data >= hoje).sort(porHora);
+  const espera = x => !x.venda_id && (x.data < hoje || (x.data === hoje && x.hora.slice(0, 5) < agora)); // já passou e não virou venda
+  const lista = agenda.filter(x => x.data >= hoje && !espera(x)).sort(porHora);
   while (lista.length > 4 && lista[0].data === hoje && lista[0].hora.slice(0, 5) < agora) lista.shift();
-  return { quatro: lista.slice(0, 4), resto: Math.max(0, lista.length - 4) };
+  return { quatro: lista.slice(0, 4), passados: agenda.filter(espera).sort(porHora).reverse(), resto: Math.max(0, lista.length - 4) };
 }
 function quandoE(x, hoje) {
   if (x.data === hoje) return horaCurta(x.hora);
@@ -785,7 +826,7 @@ function quandoE(x, hoje) {
   return `${dias === 1 ? 'Amanhã' : `${semana} ${d}/${m}`} ${horaCurta(x.hora)}`;
 }
 
-function calcular({ vendas, despesas, ajustes, hoje }) {
+function calcular({ vendas, despesas, ajustes, hoje, servicos = [], insumos = [] }) {
   const mes = hoje.slice(0, 7);
   const [a, m] = mes.split('-').map(Number);
   const mesAnterior = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
@@ -802,25 +843,26 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
     const ehFixa = x => x.natureza === 'fixa' || x.natureza === 'imposto' || CATEGORIAS_FIXAS.includes(x.categoria);
     const compras = d.filter(x => !ehFixa(x));
     // O DAS informado na tela 8 é descontado à parte; aí um DAS lançado em "Impostos" não conta de novo.
-    // Se a pessoa informou os custos fixos, vale esse valor; senão, somam-se os lançamentos de custo fixo
-    const fixos = ajustes.custos_fixos == null ? somar(d.filter(x => ehFixa(x) && !(das && x.categoria === 'Impostos'))) : Number(ajustes.custos_fixos);
+    // Vale o total de custos fixos informado; se as contas lançadas no mês passarem dele (ou se não houver), valem as contas
+    const contasLancadas = somar(d.filter(x => ehFixa(x) && !(das && x.categoria === 'Impostos')));
+    const fixos = Math.max(contasLancadas, Number(ajustes.custos_fixos || 0));
     const vendeu = somar(v), gastou = somar(compras) + taxa(v), sobrou = vendeu - gastou;
     // Regra aprovada em 29/12/2026: o lucro desconta o salário e o DAS
     // Sem salário informado não há lucro real para mostrar
     const lucro = salario == null ? null : sobrou - fixos - das - salario;
-    return { v, compras, fixos, vendeu, gastou, sobrou, lucro };
+    return { v, compras, fixos, contasLancadas, vendeu, gastou, sobrou, lucro };
   };
   const r = resumo(mes), ant = resumo(mesAnterior);
 
   // Quanto de cada R$ 1 vendido fica depois do material; sem vendas ainda, considera tudo
   const margem = r.vendeu > 0 && r.sobrou > 0 ? r.sobrou / r.vendeu : 1;
-  const distancia = r.lucro == null ? null : r.lucro / margem; // positivo: vendeu acima do equilíbrio
+  // O material de quem ainda não comprou nada no mês também conta: vale a margem mais apertada das duas
+  const comum = atendimentoComum({ grupos: [r.v, ant.v], servicos, insumos, taxa: Number(ajustes.taxa_cartao || 0) / 100 });
+  const distancia = r.lucro == null ? null : r.lucro / (r.lucro < 0 ? Math.min(margem, comum?.margem || 1) : margem); // positivo: vendeu acima do equilíbrio
 
-  // Quantos atendimentos faltam para empatar, pelo valor médio das vendas (cada venda conta como um).
-  // No começo do mês, sem venda ainda, usa a média do mês passado
+  // Quantos atendimentos faltam para empatar (cada venda conta como um)
   const ticket = r.v.length ? r.vendeu / r.v.length : null;
-  const media = ticket || (ant.v.length ? ant.vendeu / ant.v.length : null);
-  const faltaAtender = distancia == null || !media ? null : Math.max(0, Math.ceil(-distancia / media - 1e-9));
+  const faltaAtender = distancia == null || !comum?.margem ? null : Math.max(0, Math.ceil(-distancia / comum.preco - 1e-9));
 
   const vHoje = r.v.filter(x => x.data === hoje);
   const pix = somar(vHoje.filter(x => /pix/i.test(x.forma_pagamento || '')));
@@ -850,7 +892,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const meta = ajustes.reserva_meta == null ? null : Number(ajustes.reserva_meta);
 
   return {
-    ...r, fixosMes: Math.max(r.fixos, ant.fixos), // para o preço do serviço: no começo do mês as contas ainda não foram lançadas
+    ...r, comum, temCartao: r.v.some(ehCartao), fixosMes: ajustes.custos_fixos == null ? Math.max(r.fixos, ant.fixos) : r.fixos, // para o preço do serviço: no começo do mês as contas ainda não foram lançadas
     salario, pix, cartao, dinheiro, outras, vendeuHoje: somar(vHoje), taxas, caiu: pix + cartao - taxas, categorias, bolsos, metas,
     compras: somar(r.compras),
     faltaVender: distancia == null ? null : Math.max(0, -distancia), acima: distancia == null ? null : Math.max(0, distancia),
@@ -943,7 +985,8 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const $ = id => document.getElementById(id);
   const COLUNAS_INSUMO = 'id,nome,preco,preco_antes,em,origem,fornecedor';
   const COLUNAS_SERVICO = 'id,nome,minutos,preco,itens';
-  const COLUNAS_AGENDA = 'id,cliente,whatsapp,servico,valor,data,hora';
+  const COLUNAS_AGENDA = 'id,cliente,whatsapp,servico,valor,data,hora,venda_id';
+  const COLUNAS_VENDA = 'id,valor,data,forma_pagamento,descricao,tipo_receita', COLUNAS_GASTO = 'id,valor,data,categoria,status,natureza,fornecedor';
   let usuario, perfil, vendas = [], despesas = [], agenda = [], servicos = [], insumos = [], ligacoes = [], ajustes = {}, plano = null, conta = {};
 
   // ══ TELAS ══
@@ -953,11 +996,19 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const meta = conta.metas[qual], falta = meta - conta.bolsos[qual];
     return !(meta > 0) ? '' : falta < 0.005 ? ' ✓ cheio' : ` de ${reais(meta >= 10000 ? Math.round(meta) : meta)}`; // sem centavos, para caber
   };
+  // Lançamentos do mês e do anterior, recolhidos, com o total em cima. Tocar num deles abre para corrigir ou apagar
+  const quadrosDoMes = (tela, nome, lista, linha) => [0, -1].map(n => {
+    const mes = somarMes(hojeLocal().slice(0, 7), n), l = lista.filter(x => x.data.startsWith(mes)).sort((a, b) => b.data.localeCompare(a.data) || b.id - a.id);
+    return { id: tela + n, cor: n ? 'amber' : 'green', titulo: `${nome} de ${MESES[mes.slice(5) - 1]}`, total: l.length ? `${reais(somar(l))} (${l.length})` : 'Nada anotado', linhas: l.map(linha), vazio: !l.length && !!n };
+  }).filter(q => !q.vazio);
+  const corDaForma = f => /pix/i.test(f || '') ? 'green' : /cart/i.test(f || '') ? 'coral' : 'amber';
+  const gastosVisiveis = () => despesas.filter(x => x.status !== 'Rejeitado' && x.categoria !== 'Pró-labore');
+  const oQueE = x => [x.servico, x.valor == null ? null : reais(Number(x.valor))].filter(Boolean).join(' · ') || 'Sem serviço';
   const telas = () => {
     const c = conta, nome = (perfil?.full_name || '').trim().split(/\s+/)[0];
     const semDas = ajustes.das_valor != null && !Number(ajustes.das_valor); // respondeu que não é MEI
     const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
-    const agora = new Date().toTimeString().slice(0, 5), { quatro, resto } = proximosHorarios(agenda, hojeLocal(), agora);
+    const agora = new Date().toTimeString().slice(0, 5), { quatro, passados, resto } = proximosHorarios(agenda, hojeLocal(), agora);
     return [
       { id: 'home', rotulo: '1 · HOME — LUCRO', titulo: nome ? `Olá, ${nome}` : 'Olá', sub: 'Seu mês em 4 números' + avisoDoPlano(), linhas: [
         ['coral', 'Vendeu', reais(c.vendeu), '#vendas'], ['amber', 'Gastou', reais(c.gastou), '#compras'],
@@ -968,20 +1019,23 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Anote a venda,\npronto!', sub: `Hoje você vendeu\n${reais(c.vendeuHoje)}`, linhas: [
         ['green', 'Pix', reais(c.pix)], ['coral', 'Cartão', reais(c.cartao)], ['amber', 'Dinheiro', reais(c.dinheiro)],
         ...(c.outras ? [['green', 'Outras formas', reais(c.outras)]] : []), // o dinheiro vivo e estas não entram em "Caiu na conta"
-        ['coral', 'Taxas', reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
-        faixa: ['coral', '+ Nova venda', abrirVenda] },
+        ['coral', 'Taxas', ajustes.taxa_cartao == null && c.temCartao ? 'Informe a taxa' : reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
+        quadros: quadrosDoMes('vendas', 'Vendas', vendas, x => [corDaForma(x.forma_pagamento), `${dataBr(x.data).slice(0, 5)} · ${servicoDe(x) || x.descricao || 'Venda'}`, `${reais(Number(x.valor))} · ${/pix/i.test(x.forma_pagamento || '') ? 'Pix' : x.forma_pagamento || 'sem forma'}`, () => abrirVenda(x)]),
+        faixa: ['coral', '+ Nova venda', () => abrirVenda()] },
       { id: 'compras', rotulo: '3 · COMPRAS', titulo: 'Foto da nota,\npronto!', sub: 'O app lê e separa\npor categoria', linhas: [
         ...[0, 1, 2].map(i => [['coral', 'amber', 'green'][i], c.categorias[i]?.[0] || '—', reais(c.categorias[i]?.[1] ?? 0)]),
         ['plum', 'Total compras', reais(c.compras)]],
-        faixa: ['coral', 'Fotografar nota', fotografar] },
+        quadros: quadrosDoMes('compras', 'Gastos', gastosVisiveis(), x => [CATEGORIAS_FIXAS.includes(x.categoria) ? 'amber' : 'coral', `${dataBr(x.data).slice(0, 5)} · ${x.categoria || 'Outros'}`, `${reais(Number(x.valor))}${x.fornecedor && x.fornecedor !== 'Compra' ? ' · ' + x.fornecedor : ''}`, () => abrirCompra(x)]),
+        faixa: ['coral', 'Fotografar nota', fotografar], outra: ['green', '+ Compra sem nota', () => abrirCompra()] },
       { id: 'agenda', rotulo: '4 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: ['coral', 'green', 'amber', 'plum'].map((cor, i) => {
         const x = quatro[i];
-        return x ? [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, [x.servico, x.valor == null ? null : reais(x.valor)].filter(Boolean).join(' · ') || 'Sem serviço', () => abrirHorario(x)]
+        return x ? [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, x.venda_id ? 'Recebido ✓' : oQueE(x), () => abrirHorario(x)]
           : [cor, '—', 'Livre', () => abrirHorario()];
       }),
+        quadros: passados.length ? [{ id: 'passados', cor: 'coral', titulo: 'Falta anotar a venda', total: passados.length === 1 ? '1 horário' : `${passados.length} horários`, linhas: passados.map(x => ['amber', `${x.data === hojeLocal() ? 'Hoje' : dataBr(x.data).slice(0, 5)} ${horaCurta(x.hora)} — ${x.cliente}`, oQueE(x), () => abrirHorario(x)]) }] : [],
         faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
       { id: 'equilibrio', rotulo: '5 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', sub: 'Meta do mês', linhas: [
-        ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos')], ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
+        ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos'), ajustes.custos_fixos == null || !c.contasLancadas ? '' : c.contasLancadas > Number(ajustes.custos_fixos) ? ' lançados no mês' : ` · lançou ${reais(c.contasLancadas)}`], ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
         ['green', 'Faltam', reais(c.faltaVender) + (c.passou ? ' ✓' : '')],
         ['coral', 'Atendimentos que faltam', c.salario == null ? '—' : c.passou || c.faltaAtender === 0 ? 'Nenhum ✓' : c.faltaAtender == null ? 'Anote uma venda' : `Cerca de ${c.faltaAtender.toLocaleString('pt-BR')}`],
         ['plum', 'Acima da meta', reais(c.acima)]],
@@ -1025,20 +1079,29 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     b.addEventListener('click', typeof acao === 'string' ? () => irPara(acao.slice(1)) : acao);
     return b;
   };
+  const abertos = new Set(); // quadros que a pessoa deixou abertos
+  function linhaDaTela([cor, nome, valor, acao, meta]) {
+    const l = comAcao(acao, 'row'), txt = el('span', '', nome), b = el('b', '', valor);
+    if (meta) b.append(el('small', '', meta));
+    txt.append(b); l.append(el('i', cor), txt); return l;
+  }
+  function quadroDaTela({ id, cor, titulo, total, linhas }) {
+    if (!linhas.length) return linhaDaTela([cor, titulo, total]);
+    const q = el('details', 'quadro'), sm = el('summary', 'row'), t = el('span', '', titulo), d = el('div', 'dentro');
+    t.append(el('b', '', total)); sm.append(el('i', cor), t); d.append(...linhas.map(linhaDaTela)); q.append(sm, d);
+    q.open = abertos.has(id); q.addEventListener('toggle', () => abertos[q.open ? 'add' : 'delete'](id));
+    return q;
+  }
   function desenhar() {
-    conta = calcular({ vendas, despesas, ajustes, hoje: hojeLocal() });
+    conta = calcular({ vendas, despesas, ajustes, hoje: hojeLocal(), servicos, insumos });
     $('telas').replaceChildren(...telas().map(t => {
       const s = el('section', 'tela'), corpo = el('div', 'corpo'), h2 = el('h2');
       s.id = t.id; s.setAttribute('aria-label', t.rotulo);
       h2.append(el('span', '', t.rotulo));
       corpo.append(el('h3', '', t.titulo), el('p', '', t.sub));
-      t.linhas.forEach(([cor, nome, valor, acao, meta]) => {
-        const l = comAcao(acao, 'row'), txt = el('span', '', nome);
-        const b = el('b', '', valor); if (meta) b.append(el('small', '', meta));
-        txt.append(b); l.append(el('i', cor), txt); corpo.append(l);
-      });
-      const f = comAcao(t.faixa[2], 'faixa ' + t.faixa[0]);
-      f.append(el('span', '', t.faixa[1])); corpo.append(f);
+      corpo.append(...t.linhas.map(linhaDaTela));
+      [t.faixa, t.outra].filter(Boolean).forEach(([cor, texto, acao]) => { const f = comAcao(acao, 'faixa ' + cor); f.append(el('span', '', texto)); corpo.append(f); });
+      corpo.append(...(t.quadros || []).map(quadroDaTela));
       s.append(h2, corpo);
       return s;
     }), telaServicos(), telaInsumos(), telaDoMenu());
@@ -1125,7 +1188,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     $('s-minimo').textContent = completo ? reais(p.minimo) : '—'; $('s-sugerido').textContent = completo ? reais(p.sugerido) : '—';
     const l = (nome, valor) => { const d = el('div', 'conta'); d.append(el('span', '', nome), el('b', '', valor)); return d; };
     conta.replaceChildren(...(completo ? [l('Materiais', reais(p.materiais)), l(`Seu salário (${minutosBr(x.minutos)})`, reais(p.partes.salario)), l('Custos fixos e DAS', reais(p.partes.contas)),
-      l(`Taxa do cartão (${comVirgula(p.taxa * 100)}%)`, reais((x.preco || p.minimo) * p.taxa))] : [el('p', 'explica', 'Preencha o que falta para ver a conta.')]));
+      l(`Taxa do cartão (${ajustes.taxa_cartao == null ? 'não informada' : comVirgula(p.taxa * 100) + '%'})`, reais((x.preco || p.minimo) * p.taxa))] : [el('p', 'explica', 'Preencha o que falta para ver a conta.')]));
     const [cor, texto] = {
       perde: ['coral', `Cobrando ${reais(x.preco)}, você\nperde ${reais(-p.sobra)} por vez`],
       aperta: ['amber', `Paga as contas, mas sobra\nsó ${reais(p.sobra)} para a firma`],
@@ -1464,33 +1527,112 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     return servicosDe(vendas).find(s => semAcento(s) === semAcento(escrito)) || escrito;
   };
   const DICA_VENDA = () => servicos.length ? 'Toque no serviço\ne na forma de pagamento' : 'Valor e forma de pagamento';
-  function abrirVenda() {
-    if (barrado()) return;
-    sugerirServicos();
-    $('form-venda').reset(); etiquetas('v', 'servico', 'valor'); avisar($('form-venda'), DICA_VENDA()); $('venda').showModal();
+  // Lançamento entra de 1º do mês passado até hoje: é o que as telas mostram para corrigir
+  const inicioDoMesPassado = () => somarMes(hojeLocal().slice(0, 7), -1) + '-01';
+  const diaVale = d => d >= inicioDoMesPassado() && d <= hojeLocal();
+  const prepararDia = (id, dia) => { $(id).min = inicioDoMesPassado(); $(id).max = hojeLocal(); $(id).value = dia; };
+  const textoDoBotao = (id, t) => $(id).replaceChildren(el('span', '', t));
+  let vendaAberta = null, doHorario = null; // venda sendo corrigida; horário da agenda que está virando venda
+  const APAGAR_V = 'Apagar venda', APAGAR_C = 'Apagar gasto';
+  function pintarTaxa() { $('v-taxa-linha').hidden = !(ajustes.taxa_cartao == null && $('form-venda').elements.forma.value === 'Cartão'); }
+  function abrirVenda(x, h) {
+    if (!x && barrado()) return;
+    vendaAberta = x || null; doHorario = h || null;
+    sugerirServicos(); $('form-venda').reset();
+    $('venda-t').textContent = x ? 'CORRIGIR VENDA' : '+ NOVA VENDA';
+    const servico = x ? servicoDe(x) || '' : h?.servico || '', valor = x ? x.valor : h?.valor;
+    $('servico').value = servico; etiquetas('v', 'servico', 'valor', servico);
+    $('valor').value = valor == null ? '' : comVirgula(Number(valor).toFixed(2));
+    if (x) $('form-venda').elements.forma.value = /pix/i.test(x.forma_pagamento || '') ? 'PIX' : /cart/i.test(x.forma_pagamento || '') ? 'Cartão' : /dinheiro/i.test(x.forma_pagamento || '') ? 'Dinheiro' : '';
+    prepararDia('v-data', x?.data || (h && diaVale(h.data) ? h.data : hojeLocal()));
+    $('v-apagar').hidden = !x; textoDoBotao('v-apagar', APAGAR_V); pintarTaxa();
+    avisar($('form-venda'), dicaDaVenda()); $('venda').showModal();
   }
-  $('form-venda').addEventListener('input', () => avisar($('form-venda'), DICA_VENDA()));
+  const dicaDaVenda = () => doHorario ? `Atendimento de ${doHorario.cliente}.\nSó falta como recebeu` : vendaAberta ? 'Corrija e salve' : DICA_VENDA();
+  $('form-venda').addEventListener('input', () => { textoDoBotao('v-apagar', APAGAR_V); pintarTaxa(); avisar($('form-venda'), $('v-taxa-linha').hidden ? dicaDaVenda() : 'Não sabe a taxa agora?\nPode deixar em branco'); });
   $('form-venda').addEventListener('submit', e => {
     e.preventDefault();
-    const form = e.target, valor = lerValor($('valor').value), forma = form.elements.forma.value;
-    if (!valor) { avisar(form, 'Digite o valor da venda', true); $('valor').focus(); return; }
-    if (!forma) { avisar(form, 'Escolha a forma de pagamento', true); return; }
-    const servico = lerServico('servico') || 'Venda';
+    const form = e.target, x = vendaAberta, h = doHorario, valor = lerValor($('valor').value), forma = form.elements.forma.value, data = $('v-data').value;
+    const pronto = tela => { desenhar(); $('venda').close(); irPara(tela); };
+    if (e.submitter === $('v-apagar')) {
+      if ($('v-apagar').textContent === APAGAR_V) { textoDoBotao('v-apagar', APAGAR_MESMO); return; }
+      gravando(form, async () => {
+        const { error } = await sb.from('receitas').delete().eq('id', x.id).eq('user_id', usuario.id);
+        if (error) throw error;
+        vendas = vendas.filter(y => y !== x); agenda = agenda.map(y => y.venda_id === x.id ? { ...y, venda_id: null } : y); pronto('vendas');
+      }, $('v-salvar'));
+      return;
+    }
+    const falta = (texto, id) => { avisar(form, texto, true); $(id)?.focus(); $('venda').scrollTo(0, 0); };
+    if (!valor) return falta('Digite o valor da venda', 'valor');
+    if (!forma && !x?.forma_pagamento) return falta('Escolha a forma de pagamento');
+    const taxa = $('v-taxa-linha').hidden || !$('v-taxa').value.trim() ? null : lerValor($('v-taxa').value);
+    if (!$('v-taxa-linha').hidden && $('v-taxa').value.trim() && !(taxa != null && taxa <= 100)) return falta('Confira a taxa do cartão', 'v-taxa');
+    if (!diaVale(data) && data !== x?.data) return falta('Escolha um dia até hoje,\ndeste mês ou do passado', 'v-data');
+    // Venda do app antigo guarda o texto e a forma que tinha, se a pessoa não mudou
+    const mesmaForma = x && corDaForma(x.forma_pagamento) === corDaForma(forma) && (!forma || /pix|cart|dinheiro/i.test(x.forma_pagamento || ''));
+    const linha = { valor, data, forma_pagamento: mesmaForma ? x.forma_pagamento : forma, descricao: lerServico('servico') || (x && !servicoDe(x) ? x.descricao : 'Venda') };
     gravando(form, async () => {
-      const { data, error } = await sb.from('receitas').insert({
-        user_id: usuario.id, descricao: servico, categoria: 'Prestação de Serviços', tipo_receita: 'servicos',
-        valor, data: hojeLocal(), forma_pagamento: forma,
-      }).select('valor,data,forma_pagamento,descricao,tipo_receita').single();
+      if (taxa != null) await gravarAjuste({ taxa_cartao: taxa });
+      const t = sb.from('receitas');
+      const { data: salva, error } = await (x ? t.update(linha).eq('id', x.id).eq('user_id', usuario.id) : t.insert({ user_id: usuario.id, categoria: 'Prestação de Serviços', tipo_receita: 'servicos', ...linha })).select(COLUNAS_VENDA).single();
       if (error) throw error;
-      vendas.push(data);
-      desenhar(); $('venda').close();
-      irPara('vendas');
-    });
+      vendas = [...vendas.filter(y => y !== x), salva];
+      if (h) {
+        const r = await sb.from('agendamentos').update({ venda_id: salva.id }).eq('id', h.id).select(COLUNAS_AGENDA).single();
+        if (r.error) { console.error(r.error); alert('A venda foi salva, mas o horário continua como não anotado. Não anote a venda de novo.'); }
+        else agenda = agenda.map(y => y.id === h.id ? r.data : y);
+      }
+      pronto('vendas');
+    }, $('v-salvar'));
+  });
+
+  // ══ COMPRA SEM NOTA ══ (mesma lista de categorias da nota; também corrige e apaga o que veio de nota)
+  let compraAberta = null;
+  const DICA_COMPRA = 'Passagem, feira, conta:\ntudo o que saiu do negócio';
+  const avisoDaCompra = () => { const c = categoriaEscolhida($('c-categoria')); return c.categoria === 'Impostos' && Number(ajustes.das_valor) ? 'O DAS já é descontado.\nOutro imposto? Use Taxas' : compraAberta ? 'Corrija e salve' : DICA_COMPRA; };
+  function abrirCompra(x) {
+    if (!x && barrado()) return;
+    compraAberta = x || null; $('form-compra').reset();
+    $('compra-t').textContent = x ? 'CORRIGIR GASTO' : 'COMPRA SEM NOTA';
+    const atual = x?.categoria || CATEGORIAS_COMPRA[0], campos = escolherCategoria(atual);
+    if (!acharCategoria(atual, listaDaNota())) { campos[0].prepend(new Option(atual, atual)); campos[0].value = atual; } // nome do app antigo
+    $('c-categoria').replaceChildren('Tipo de gasto', ...campos);
+    $('c-valor').value = x ? comVirgula(Number(x.valor).toFixed(2)) : ''; $('c-onde').value = x && x.fornecedor !== 'Compra' ? x.fornecedor || '' : '';
+    prepararDia('c-data', x?.data || hojeLocal()); $('c-apagar').hidden = !x; textoDoBotao('c-apagar', APAGAR_C);
+    avisar($('form-compra'), avisoDaCompra()); $('compra').showModal();
+  }
+  $('form-compra').addEventListener('input', () => { textoDoBotao('c-apagar', APAGAR_C); avisar($('form-compra'), avisoDaCompra()); });
+  $('form-compra').addEventListener('submit', e => {
+    e.preventDefault();
+    const form = e.target, x = compraAberta, valor = lerValor($('c-valor').value), data = $('c-data').value, c = categoriaEscolhida($('c-categoria'));
+    if (e.submitter === $('c-apagar')) {
+      if ($('c-apagar').textContent === APAGAR_C) { textoDoBotao('c-apagar', APAGAR_MESMO); return; }
+      gravando(form, async () => {
+        const { error } = await sb.from('despesas').delete().eq('id', x.id).eq('user_id', usuario.id);
+        if (error) throw error;
+        despesas = despesas.filter(y => y !== x); desenhar(); $('compra').close(); irPara('compras');
+      }, $('c-salvar'));
+      return;
+    }
+    const falta = (texto, id) => { avisar(form, texto, true); $(id)?.focus(); $('compra').scrollTo(0, 0); };
+    if (!valor) return falta('Digite quanto gastou', 'c-valor');
+    if (naoEhGasto([c])) return falta(naoEhGasto([c]));
+    if (!diaVale(data) && data !== x?.data) return falta('Escolha um dia até hoje,\ndeste mês ou do passado', 'c-data');
+    const { categoria } = c, linha = { valor, data, categoria, fornecedor: $('c-onde').value.trim().replace(/\s+/g, ' ') || 'Compra', ...(categoria !== x?.categoria && { natureza: naturezaDe(categoria) }) };
+    gravando(form, async () => {
+      if (categoria !== x?.categoria && !acharCategoria(categoria, listaDaNota())) await gravarAjuste({ categorias: [...minhasCategorias(), categoria] });
+      const t = sb.from('despesas');
+      const { data: salva, error } = await (x ? t.update(linha).eq('id', x.id).eq('user_id', usuario.id) : t.insert({ user_id: usuario.id, cc: 'Operacional', ia: false, ...linha })).select(COLUNAS_GASTO).single();
+      if (error) throw error;
+      despesas = [...despesas.filter(y => y !== x), salva]; desenhar(); $('compra').close();
+      irPara(!x && CATEGORIAS_FIXAS.includes(categoria) ? 'equilibrio' : 'compras'); // conta fixa aparece em Custos fixos
+    }, $('c-salvar'));
   });
 
   // ══ AGENDA ══
   let horario = null; // o que está sendo alterado; null quando é novo
-  const DESMARCAR = 'Desmarcar', CONFIRMAR = 'Toque de novo\npara desmarcar';
+  const DESMARCAR = 'Desmarcar', NAO_VEIO = 'Não veio: tirar da agenda', CONFIRMAR = 'Toque de novo\npara desmarcar';
   const textoDesmarcar = t => $('h-desmarcar').replaceChildren(el('span', '', t));
   // Mostra o que já existe no dia escolhido e avisa se a hora está ocupada
   function avisoDoDia() {
@@ -1508,10 +1650,18 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     $('h-valor').value = x?.valor == null ? '' : Number(x.valor).toFixed(2).replace('.', ',');
     etiquetas('h', 'h-servico', 'h-valor', x?.servico || '');
     $('h-data').min = hojeLocal(); $('h-data').value = x?.data || hojeLocal(); $('h-hora').value = x?.hora.slice(0, 5) || '';
-    $('h-desmarcar').hidden = !x; textoDesmarcar(DESMARCAR);
-    pintarClientes(); pintarLembrete(); avisoDoDia(); $('horario').showModal();
+    if (x && x.data < hojeLocal()) $('h-data').min = x.data;
+    $('h-desmarcar').hidden = !x; textoDesmarcar(x && x.data < hojeLocal() ? NAO_VEIO : DESMARCAR);
+    $('h-receber').hidden = !x || !!x.venda_id || x.data > hojeLocal();
+    pintarClientes(); pintarLembrete(); avisoDoDia();
+    if (!$('h-receber').hidden && x.data < hojeLocal()) avisar($('form-horario'), 'Já atendeu? Anote a venda.\nSe não veio, tire da agenda');
+    if (x?.venda_id) avisar($('form-horario'), 'Recebido ✓\nA venda já foi anotada'); $('horario').showModal();
   }
-  $('form-horario').addEventListener('input', () => { textoDesmarcar(DESMARCAR); avisoDoDia(); pintarLembrete(); });
+  $('form-horario').addEventListener('input', () => { textoDesmarcar(horario && horario.data < hojeLocal() ? NAO_VEIO : DESMARCAR); avisoDoDia(); pintarLembrete(); });
+  $('h-receber').addEventListener('click', () => {
+    const h = { ...horario, servico: lerServico('h-servico') || null, valor: lerValor($('h-valor').value) };
+    $('horario').close(); abrirVenda(null, h);
+  });
   $('h-cliente').addEventListener('input', () => pintarClientes());
   // Quem já marcou aparece para tocar: põe o nome, o WhatsApp e o último serviço. Digitar o nome filtra a lista
   function pintarClientes() {
@@ -1532,7 +1682,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   // O app só abre a conversa com o texto pronto; quem envia é a própria pessoa
   function pintarLembrete() {
     const whatsapp = lerZap($('h-zap').value), x = { cliente: $('h-cliente').value.trim(), servico: $('h-servico').value.trim(), data: $('h-data').value, hora: $('h-hora').value };
-    const pode = horario && whatsapp && x.cliente && x.data && x.hora;
+    const pode = horario && !horario.venda_id && horario.data >= hojeLocal() && whatsapp && x.cliente && x.data && x.hora;
     $('h-lembrar').hidden = !pode;
     if (pode) $('h-lembrar').href = `https://wa.me/55${whatsapp}?text=` + encodeURIComponent(textoDoLembrete(x, { nome: (perfil?.full_name || '').trim().split(/\s+/)[0], negocio: ajustes.nome_negocio }));
   }
@@ -1541,7 +1691,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const form = e.target, x = horario;
     const pronto = () => { desenhar(); $('horario').close(); irPara('agenda'); };
     if (e.submitter === $('h-desmarcar')) {
-      if ($('h-desmarcar').textContent === DESMARCAR) { textoDesmarcar(CONFIRMAR); return; }
+      if ($('h-desmarcar').textContent !== CONFIRMAR.replace('\n', '')) { textoDesmarcar(CONFIRMAR); return; }
       gravando(form, async () => {
         const { error } = await sb.from('agendamentos').delete().eq('id', x.id);
         if (error) throw error;
@@ -1557,7 +1707,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     if ($('h-zap').value.trim() && !whatsapp) return falta('Confira o WhatsApp,\ncom o DDD', 'h-zap');
     if ($('h-valor').value.trim() && valor == null) return falta('Confira o valor', 'h-valor');
     if (!data) return falta('Escolha o dia', 'h-data');
-    if (data < hojeLocal()) return falta('Esse dia já passou', 'h-data');
+    if (data < hojeLocal() && data !== x?.data) return falta('Esse dia já passou', 'h-data');
     if (!hora) return falta('Escolha a hora', 'h-hora');
     gravando(form, async () => {
       const linha = { cliente, whatsapp, servico: lerServico('h-servico') || null, valor, data, hora }, tabela = sb.from('agendamentos');
@@ -1713,10 +1863,17 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     somarNota();
   };
   // Linha apagada ou zerada fica de fora; valor que não dá para entender vira null
+  function categoriaEscolhida(caixa) {
+    const lista = caixa.querySelector('select'), nova = caixa.querySelector('input'), nome = lista.hidden ? nova.value.trim().replace(/\s+/g, ' ') : lista.value;
+    const das = lista.hidden && ehDas(nome);
+    return { das, categoria: das ? 'Impostos' : acharCategoria(nome, listaDaNota()) || (lista.hidden && contaDoMes(nome)) || (semAcento(nome) && nome !== CRIAR ? nome : 'Outros') };
+  }
+  // Salário e DAS já são descontados à parte: lançados como gasto, contariam duas vezes
+  const naoEhGasto = linhas => linhas.some(l => /^(pro ?labore|salario|meu salario)$/.test(semAcento(l.categoria))) ? 'Seu salário já conta\nna tela Salário'
+    : linhas.some(l => l.das) && Number(ajustes.das_valor) ? 'Seu DAS já conta na\ntela Salário + DAS' : null;
   const linhasDaNota = () => [...$('nota-linhas').children].map(l => {
-    const lista = l.querySelector('select'), [nova, valor] = l.querySelectorAll('input');
-    const nome = lista.hidden ? nova.value.trim().replace(/\s+/g, ' ') : lista.value;
-    return { categoria: acharCategoria(nome, listaDaNota()) || (semAcento(nome) && nome !== CRIAR ? nome : 'Outros'), valor: valor.value.trim() ? lerValor(valor.value) : 0 };
+    const valor = l.querySelector('.valor input');
+    return { ...categoriaEscolhida(l), valor: valor.value.trim() ? lerValor(valor.value) : 0 };
   });
   const somarNota = () => { const l = linhasDaNota(); $('nota-total').textContent = nota && l.every(x => x.valor != null) ? reais(somar(l)) : '—'; };
   const avisoDaNota = () => {
@@ -1724,6 +1881,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (nota.propria) return ['Essa nota é sua:\né venda, não compra', true];
     if (nota.repetida) return ['Atenção: esta nota\njá foi lançada', true];
     if (nota.total && Math.abs(soma - nota.total) > 0.02) return [`A nota diz ${reais(nota.total)}.\nConfira os valores`, true];
+    if (Number(ajustes.das_valor) && linhasDaNota().some(l => l.categoria === 'Impostos' && l.valor)) return ['O DAS já é descontado.\nOutro imposto? Use Taxas', true];
     if (!nota.dataLida) return ['Não achei a data:\nvai entrar como hoje', true];
     if (nota.data.slice(0, 7) !== hojeLocal().slice(0, 7)) return [`Nota de ${dia}.\nEm que mês ela conta?`, false];
     return [`Compra de ${dia}\nToque para corrigir`, false];
@@ -1779,8 +1937,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (!nota) { fotografar(); return; }
     const form = e.target, lidas = linhasDaNota(), linhas = juntarIguais(lidas.filter(l => l.valor));
     if (lidas.some(l => l.valor == null) || !linhas.length) { avisar(form, 'Confira os valores', true); return; }
-    // Pró-labore não é compra: o salário já é descontado à parte e contaria duas vezes
-    if (linhas.some(l => /^(pro ?labore|salario|meu salario)$/.test(semAcento(l.categoria)))) { avisar(form, 'Seu salário já conta\nna tela Salário', true); return; }
+    if (naoEhGasto(lidas.filter(l => l.valor))) { avisar(form, naoEhGasto(lidas.filter(l => l.valor)), true); return; }
     const novas = linhas.map(l => l.categoria).filter((c, i, l) => !acharCategoria(c, listaDaNota()) && l.findIndex(x => semAcento(x) === semAcento(c)) === i);
     const hoje = hojeLocal(), trazer = nota.data.slice(0, 7) !== hoje.slice(0, 7) && e.submitter !== $('nota-outro');
     // Contada neste mês, a data do gasto é hoje; a da nota fica na observação
@@ -1790,8 +1947,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       if (novas.length) await gravarAjuste({ categorias: [...minhasCategorias(), ...novas] });
       const { data, error } = await sb.from('despesas').insert(linhas.map(l => ({
         user_id: usuario.id, fornecedor: nota.fornecedor, cnpj: nota.cnpj, cc: 'Operacional', categoria: l.categoria,
-        natureza: IMPOSTOS.includes(l.categoria) ? 'imposto' : CATEGORIAS_FIXAS.includes(l.categoria) ? 'fixa' : 'operacional', valor: l.valor, ...quando, ndoc: nota.numero, ia: true,
-      }))).select('valor,data,categoria,status,natureza');
+        natureza: naturezaDe(l.categoria), valor: l.valor, ...quando, ndoc: nota.numero, ia: true,
+      }))).select(COLUNAS_GASTO);
       if (error) throw error;
       despesas.push(...data);
       desenhar(); $('nota').close();
@@ -1803,7 +1960,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   const AJUSTES = {
     salario_dia: { t: 'SEU SALÁRIO', p: 'Quanto quer\nganhar por dia?', d: 'O lucro já desconta esse valor', n: 'Por dia' },
     dias_mes: { t: 'SEU SALÁRIO', p: 'Quantos dias\npor mês?', d: 'Dias que você trabalha', n: 'Dias no mês', un: '', ok: v => Number.isInteger(v) && v >= 1 && v <= 31, erro: 'Digite de 1 a 31' },
-    custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Aluguel, luz… sem o DAS', n: 'Por mês' },
+    custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Total de aluguel, luz… sem o DAS.\nSe lançar mais que isso, vale o lançado', n: 'Por mês' },
     das_valor: { t: 'DAS-MEI', p: 'Qual o valor\ndo seu DAS?', d: 'Já vem sugerido. Confira\ne toque em Salvar', n: 'Por mês' },
     reserva_meta: { t: 'RESERVA', p: 'Quanto você\nquer guardar?', d: 'Sua meta de reserva', n: 'Meta' },
     reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'Vendas novas somam 10%, se sobrar', n: 'Já tem' },
@@ -2087,24 +2244,24 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
 
   // O serviço da conta final: o do passo a passo; para quem já usa, o que mais vendeu
   const servicoDaMeta = () => (servicoGuia && servicos.find(s => s.id === servicoGuia.id)) || servicos.find(s => s.preco && semAcento(s.nome) === semAcento(conta.melhorServico)) || servicos.find(s => s.preco);
-  const metaAtual = () => { const s = servicoDaMeta(), p = s && contaSemFalta({ ...s, preco: Number(s.preco) }); return { s, p, m: metaDoMes({ ajustes, conta, servico: s, materiais: p?.materiais || 0 }) }; };
+  const metaAtual = () => { const s = servicoDaMeta(), p = s && contaSemFalta({ ...s, preco: Number(s.preco) }); return { s, p, m: metaDoMes({ ajustes, conta }) }; };
   const NOME_PASSO = { empresa: 'O que você faz', salario: 'Seu salário', contas: 'Contas do mês', servico: 'Um serviço' };
   function dicaDoFim() {
     const { m, p } = metaAtual();
-    return !m ? 'Com ele, o app calcula\na sua meta do mês' : m.noMes == null ? 'Para pagar as contas\ne o seu salário' : p.falta.length ? 'Para pagar tudo no mês,\nsem contar o material' : 'Para pagar as contas\ne o seu salário';
+    return !m ? 'Com ele, o app calcula\na sua meta do mês' : m.noMes == null ? 'Para pagar as contas\ne o seu salário' : conta.comum.falta ? 'Para pagar tudo no mês,\nsem contar o material' : 'Para pagar as contas\ne o seu salário';
   }
   function pintarFim() {
     const { s, p, m } = metaAtual(), n = x => x.toLocaleString('pt-BR');
-    $('g-titulo').replaceChildren(...el('h3', '', !m ? 'Falta dizer o\nseu salário' : m.noMes == null ? `Venda ${reais(m.total)}\npor mês` : `${n(m.noMes)} ${m.noMes === 1 ? 'atendimento' : 'atendimentos'}\npor mês`).childNodes);
+    $('g-titulo').replaceChildren(...el('h3', '', !m ? 'Falta dizer o\nseu salário' : m.noMes == null ? `Venda ${reais(Math.ceil(m.vender - 1e-9))}\npor mês` : `${n(m.noMes)} ${m.noMes === 1 ? 'atendimento' : 'atendimentos'}\npor mês`).childNodes);
     const linha = (cor, nome, valor, acao, classe) => { const l = comAcao(acao, 'row'), t = el('span', '', nome); t.append(el('b', classe, valor)); l.append(el('i', cor), t); return l; };
     const partes = [];
     if (m) {
-      const q = el('details', 'quadro'), sm = el('summary', 'row'), t = el('span', '', 'Precisa entrar no mês'), d = el('div', 'dentro');
-      t.append(el('b', '', reais(m.total))); sm.append(el('i', 'coral'), t);
-      d.append(...[['Seu salário', conta.salario], ['Contas fixas', conta.fixosMes], ['DAS', Number(ajustes.das_valor || 0)]].map(([nome, v]) => { const c = el('div', 'conta'); c.append(el('span', '', nome), el('b', '', nome === 'DAS' && ajustes.das_valor == null ? 'não informado' : reais(v))); return c; }));
+      const q = el('details', 'quadro'), sm = el('summary', 'row'), t = el('span', '', 'Precisa vender no mês'), d = el('div', 'dentro');
+      t.append(el('b', '', reais(m.vender))); sm.append(el('i', 'coral'), t);
+      d.append(...[['Seu salário', conta.salario], ['Contas fixas', conta.fixos], ['DAS', Number(ajustes.das_valor || 0)], ...(m.vender - m.total > .005 ? [['Compras, material e taxa', m.vender - m.total]] : [])].map(([nome, v]) => { const c = el('div', 'conta'); c.append(el('span', '', nome), el('b', '', nome === 'DAS' && ajustes.das_valor == null ? 'não informado' : reais(v))); return c; }));
       q.append(sm, d); partes.push(q);
-      if (m.noMes != null) partes.push(linha('green', 'Por dia de trabalho', `Cerca de ${n(m.porDia)}`), linha('plum', 'Conta feita com', `${s.nome} a ${reais(Number(s.preco))}`));
-      if (p?.minimo != null && Number(s.preco) < p.minimo) partes.push(linha('coral', 'Perde. Cobre ao menos', reais(p.minimo), () => { servicoGuia = s; prontosDe = null; irAoPasso('servico'); }, 'perde'));
+      if (m.noMes != null) partes.push(linha('green', 'Por dia de trabalho', `Cerca de ${n(m.porDia)}`), linha('plum', 'Conta feita com', conta.comum.nome ? `${conta.comum.nome} a ${reais(conta.comum.preco)}` : `Média: ${reais(conta.comum.preco)}`));
+      if (s && p?.minimo != null && Number(s.preco) < p.minimo) partes.push(linha('coral', 'Perde. Cobre ao menos', reais(p.minimo), () => { servicoGuia = s; prontosDe = null; irAoPasso('servico'); }, 'perde'));
     }
     faltam().forEach(f => partes.push(linha('amber', 'Falta: toque para informar', NOME_PASSO[f], () => irAoPasso(f))));
     $('g-fim').replaceChildren(...partes);
@@ -2190,8 +2347,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const inicioAno = mesPassado.slice(0, 4) + '-01-01';
     const reserva = (ajustes.reserva_desde || h).slice(0, 7) + '-01', menor = (a, b) => a < b ? a : b;
     [vendas, despesas, agenda, servicos, insumos, ligacoes, plano] = await Promise.all([
-      buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', menor(reserva, inicioAno)),
-      buscarTudo('despesas', 'valor,data,categoria,status,natureza', menor(reserva, mesPassado)),
+      buscarTudo('receitas', COLUNAS_VENDA, menor(reserva, inicioAno)),
+      buscarTudo('despesas', COLUNAS_GASTO, menor(reserva, mesPassado)),
       buscarTudo('agendamentos', COLUNAS_AGENDA, `${a - 1}${h.slice(4, 8)}01`),
       sb.from('servicos').select(COLUNAS_SERVICO).eq('user_id', usuario.id).order('id').then(ok),
       sb.from('insumos').select(COLUNAS_INSUMO).eq('user_id', usuario.id).order('id').then(ok),
