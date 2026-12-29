@@ -32,7 +32,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offs
 .barra [aria-current] svg{fill:#fdd7bf}
 #menu .row{height:calc(62*var(--u));margin-bottom:calc(9*var(--u))}
 /* Cinco linhas em Vendas: mais baixas, para o botão caber acima da barra no celular */
-#vendas .row{height:calc(60*var(--u));margin-bottom:calc(8*var(--u))}
+#vendas .row,#equilibrio .row{height:calc(60*var(--u));margin-bottom:calc(8*var(--u))}
 #vendas p{height:calc(50*var(--u))}
 #vendas .faixa{margin-top:calc(10*var(--u))}
 #menu p{height:calc(48*var(--u))}
@@ -1075,12 +1075,13 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Anote a venda,\npronto!', sub: `Hoje você vendeu\n${reais(c.vendeuHoje)}`, linhas: [
         ['green', 'Pix', reais(c.pix)], ['coral', 'Cartão', reais(c.cartao)], ['amber', 'Dinheiro', reais(c.dinheiro)],
         ...(c.outras ? [['green', 'Outras formas', reais(c.outras)]] : []), // o dinheiro vivo e estas não entram em "Caiu na conta"
-        ['coral', 'Taxas', ajustes.taxa_cartao == null && c.temCartao ? 'Informe a taxa' : reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
+        ['coral', c.taxas ? `Taxas (${Number(ajustes.taxa_cartao).toLocaleString('pt-BR')}% do cartão)` : 'Taxas', ajustes.taxa_cartao == null && c.temCartao ? 'Informe a taxa' : reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta (Pix e cartão)', reais(c.caiu)]],
         quadros: quadrosDoMes('vendas', 'Vendas', vendas, x => [corDaForma(x.forma_pagamento), `${dataBr(x.data).slice(0, 5)} · ${servicoDe(x) || x.descricao || 'Venda'}`, `${reais(Number(x.valor))} · ${/pix/i.test(x.forma_pagamento || '') ? 'Pix' : x.forma_pagamento || 'sem forma'}`, () => abrirVenda(x)]),
         faixa: ['coral', '+ Nova venda', () => abrirVenda()] },
       { id: 'compras', rotulo: '3 · COMPRAS', titulo: 'Foto da nota,\npronto!', sub: 'O app lê e separa\npor categoria', linhas: [
         ...[0, 1, 2].map(i => [['coral', 'amber', 'green'][i], c.categorias[i]?.[0] || '—', reais(c.categorias[i]?.[1] ?? 0)]),
-        ['plum', 'Total compras', reais(c.compras)]],
+        // Com taxa do cartão, o total é o mesmo "Gastou" do Início
+        ...(c.gastou - c.compras > 0.004 ? [['coral', 'Taxa do cartão', reais(c.gastou - c.compras), '#vendas'], ['plum', 'Total com a taxa', reais(c.gastou)]] : [['plum', 'Total compras', reais(c.compras)]])],
         quadros: quadrosDoMes('compras', 'Gastos', gastosVisiveis(), x => [CATEGORIAS_FIXAS.includes(x.categoria) ? 'amber' : 'coral', `${dataBr(x.data).slice(0, 5)} · ${x.categoria || 'Outros'}`, `${reais(Number(x.valor))}${x.fornecedor && x.fornecedor !== 'Compra' ? ' · ' + x.fornecedor : ''}`, () => abrirCompra(x)]),
         faixa: ['coral', 'Fotografar nota', fotografar], outra: ['green', '+ Compra sem nota', () => abrirCompra()] },
       { id: 'agenda', rotulo: '4 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: [...quatro, ...temposLivres(agenda, ajustes, hojeLocal(), agora, 4 - quatro.length)].sort(porHora).map((x, i) => {
@@ -1090,15 +1091,17 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       }),
         quadros: passados.length ? [{ id: 'passados', cor: 'coral', titulo: 'Falta anotar a venda', total: passados.length === 1 ? '1 horário' : `${passados.length} horários`, linhas: passados.map(x => ['amber', `${x.data === hojeLocal() ? 'Hoje' : dataBr(x.data).slice(0, 5)} ${horaCurta(x.hora)} — ${x.cliente}`, oQueE(x), () => abrirHorario(x)]) }] : [],
         faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
-      { id: 'equilibrio', rotulo: '5 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', sub: 'Meta do mês', linhas: [
-        ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos'), ajustes.custos_fixos == null || !c.contasLancadas ? '' : c.contasLancadas > Number(ajustes.custos_fixos) ? ' lançados no mês' : ` · lançou ${reais(c.contasLancadas)}`], ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
+      { id: 'equilibrio', rotulo: '5 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', // A meta com as partes: custos fixos, salário e DAS aparecem nas linhas de baixo
+        sub: c.salario == null ? 'Meta do mês' : `${reais(c.metas.contas + c.salario)} do mês,\nmais os gastos do trabalho`, linhas: [
+        ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos'), ajustes.custos_fixos == null || !c.contasLancadas ? '' : c.contasLancadas > Number(ajustes.custos_fixos) ? ' lançados no mês' : ` · lançou ${reais(c.contasLancadas)}`], ...(c.salario == null ? [] : [['plum', Number(ajustes.das_valor) ? 'Salário + DAS' : 'Salário', reais(c.salario), '#salario', Number(ajustes.das_valor) ? ` + ${reais(ajustes.das_valor)}` : '']]),
+        ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
         ['green', 'Faltam', reais(c.faltaVender) + (c.passou ? ' ✓' : '')],
-        ['coral', 'Atendimentos que faltam', c.salario == null ? '—' : c.passou || c.faltaAtender === 0 ? 'Nenhum ✓' : c.faltaAtender == null ? 'Anote uma venda' : `Cerca de ${c.faltaAtender.toLocaleString('pt-BR')}`],
+        ['coral', 'Atendimentos que faltam', c.salario == null ? '—' : c.passou || c.faltaAtender === 0 ? 'Nenhum ✓' : c.faltaAtender == null ? 'Anote uma venda' : `Cerca de ${c.faltaAtender.toLocaleString('pt-BR')}`, null, c.passou || !c.faltaAtender ? '' : ` de ${reais(c.comum.preco)}`],
         ['plum', 'Acima da meta', reais(c.acima)]],
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver quanto falta', '#salario']
           : c.passou ? ['green', 'Daqui pra frente\né lucro'] : ['amber', 'Ainda falta vender\npara ter lucro'] },
       { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: c.sobrou < 0 ? 'Este mês os gastos\npassaram das vendas' : 'Nada de misturar\ncasa e firma', linhas: [
-        ['coral', 'Firma (o que sobrar)', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas), null, metaDoBolso('contas')],
+        ['coral', 'Firma (o que sobrar)', reais(c.bolsos.firma)], ['amber', Number(ajustes.das_valor) ? 'Contas (custos fixos + DAS)' : 'Contas (custos fixos)', reais(c.bolsos.contas), '#equilibrio', metaDoBolso('contas')],
         ['green', 'Reserva (10% das vendas)', reais(c.bolsos.reserva), '#reserva', metaDoBolso('reserva')],
         c.salario == null ? ['plum', 'Seu salário', 'Defina o valor', '#salario'] : ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario', metaDoBolso('salario')]],
         // Sem sobra não há o que separar: diz quanto falta vender, para o zero não parecer erro
@@ -1115,9 +1118,9 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['plum', 'Vence dia', semDas ? '—' : c.dasPago ? '20 ✓ pago' : '20', semDas ? null : () => salvarAjuste({ das_pago_em: c.dasPago ? null : hojeLocal().slice(0, 7) })]],
         faixa: semDas ? ['green', 'Sem DAS\npara pagar'] : c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : c.dasReservado ? ['amber', 'DAS já reservado\nno bolso Contas', '#bolsos']
           : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
-      { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: 'Sem planilha,\nsem contador no zap', linhas: [
-        ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket)], ['amber', 'Atendimentos', `${c.qtd} no mês`],
-        ['plum', 'Lucro', reais(c.lucro) + (c.variacao == null ? '' : ` ${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}%`)]],
+      { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: c.salario == null ? 'Sem planilha,\nsem contador no zap' : 'Lucro: o que sobrou menos\ncontas, DAS e salário', linhas: [
+        ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket), null, c.ticket ? ' por venda' : ''], ['amber', 'Atendimentos', `${c.qtd} no mês`],
+        ['plum', c.variacao == null ? 'Lucro real' : `Lucro real (${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}% sobre ${MESES[somarMes(hojeLocal().slice(0, 7), -1).slice(5) - 1].slice(0, 3)}.)`, reais(c.lucro)]],
         faixa: ['plum', 'Relatório do MEI\npronto em PDF ✓', abrirRelatorio] },
     ];
   };
