@@ -146,6 +146,12 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - Nota mais antiga que o preço atual vem desmarcada. Nota já lançada tem o botão "só atualizar os meus insumos", que não cria despesa. Nota emitida pela própria firma não mexe em preço
    - No XML os itens são lidos no aparelho, sem custo novo; em foto e PDF a IA devolve até 60 itens
 
+12. **Contatos e Minha empresa** (Menu):
+   - **Agenda**: WhatsApp opcional do cliente. Quem marcou no último ano aparece para tocar. "Enviar lembrete" abre a conversa com o texto pronto; quem envia é a própria pessoa
+   - **Criar conta**: WhatsApp opcional e dois aceites desmarcados (mensagens e consultoria), que passam por `/api/conta`
+   - **Minha empresa**: nome do negócio, profissão, WhatsApp, cidade, CNPJ e abertura, em `ajustes_firma`. Nada é obrigatório. Não fica em `profiles` porque os administradores leem essa tabela inteira
+   - **Aceites**: `avisos_em` e `consultoria_em` valem enquanto preenchidos; a tabela `autorizacoes` guarda a data de cada aceite e retirada, escrita só pelo banco
+
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
 2. `/pricing` mostra o plano único e leva para `/novo`
@@ -224,7 +230,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 ## Pendências
 
-- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; validar o plano `mei` com um pagamento real.
+- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembrete automático da agenda por WhatsApp (o botão que abre a conversa pronta já existe); tela para a consultoria ver o cadastro de quem aceitou; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; validar o plano `mei` com um pagamento real.
 
 - ⬜ **Downgrade automático por inadimplência** — resolvido no plano `mei` (29/12/2026, por `pago_ate`); falta nos planos antigos. Texto original: hoje o webhook do Asaas (`webhook-asaas.js`) só **sobe** o plano ao confirmar pagamento; não há mecanismo que **desça** quando o cliente para de pagar. Regra desejada: "cliente que não paga por ~1 mês volta automaticamente para Grátis, sem perder os dados lançados (poderá voltar a pagar e reencontrar tudo)". Implementação: reagir a eventos de cancelamento/atraso do Asaas (ex.: `PAYMENT_OVERDUE`, `SUBSCRIPTION_DELETED`) e setar `plano='gratis'`. Mexe em pagamento e dado de usuário — tratar como workstream próprio com autorização explícita. O teste de reversão das contas UDSHOP/CONECTADOSCPA fica para quando esse mecanismo existir (foram rebaixadas manualmente em 24/06/2026).
 - ⬜ **Etapa 2 do orçamento — versão limitada no Grátis vs completa no pago (frente estratégica, junto do redesenho de planos)** — a Etapa 1 liberou o orçamento completo e igual para todos os planos. Como isso tirou um diferencial do Enterprise, a Etapa 2 deve definir uma versão **limitada** do orçamento no Grátis (prova o conceito) e completa nos pagos (poder total) — meio-termo para manter a porta de entrada universal sem perder o orçamento como diferencial. Decisão do **limite** (quantas categorias? quantos meses? algum recurso só no pago?) ainda não tomada — não definir no impulso; tratar junto do **redesenho de planos** (fronteira grátis vs pago) e idealmente após observação de ativação ao vivo. Avaliar também se o limite de 10 lançamentos do Grátis atrita com a estratégia de ativação.
