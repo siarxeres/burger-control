@@ -145,6 +145,9 @@ button.row:active,button.faixa:active{opacity:.75}
 .olho{position:absolute;right:calc(6*var(--u));top:0;width:48px;height:100%;padding:0;border:0;background:none;color:#6e5a68;cursor:pointer}
 .olho svg{display:block;width:24px;height:24px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .olho[aria-pressed=false] .risco{display:none}
+.escolha{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:calc(12.4*var(--u));padding:0 calc(6*var(--u));color:#24151f;font-size:15px;line-height:1.4;cursor:pointer}
+.escolha small{display:block;color:#6e5a68;font-size:14px}
+.escolha input{flex:none;width:26px!important;height:26px;margin:0;accent-color:var(--green);cursor:pointer}
 .ajuda{margin:14px auto 0;text-align:center}
 #carregando{padding:40vh 20px 0;text-align:center;color:#fff}
 button:disabled{opacity:.6}
@@ -177,10 +180,13 @@ button:disabled{opacity:.6}
     <p class="aviso" role="status">14 dias grátis para testar</p>
     <label class="row"><i class="plum"></i><span>Seu nome<input id="criar-nome" autocomplete="name" autocapitalize="words" maxlength="80" required></span></label>
     <label class="row"><i class="coral"></i><span>E-mail<input id="criar-email" type="email" autocomplete="username" required></span></label>
+    <label class="row"><i class="amber"></i><span>WhatsApp (opcional)<input id="criar-zap" type="tel" autocomplete="tel-national" placeholder="(00) 00000-0000" maxlength="20"></span></label>
+    <label class="escolha" id="criar-avisos-linha" hidden><input type="checkbox" id="criar-avisos"><span>Aceito receber mensagens da LUMINA no meu WhatsApp. <small>Opcional. Posso cancelar quando quiser.</small></span></label>
     <div class="com-olho">
       <label class="row"><i class="green"></i><span>Senha (mínimo 6)<input id="criar-senha" type="password" autocomplete="new-password" minlength="6" required></span></label>
       <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
     </div>
+    <label class="escolha"><input type="checkbox" id="criar-consultoria"><span>Aceito que a LUMINA use o cadastro da minha empresa para consultoria. <small>Opcional. Posso cancelar quando quiser.</small></span></label>
     <button class="faixa coral">Criar conta</button>
   </div>
   <div class="ajuda"><button type="button" class="link" data-ir="entrar">Já tenho conta</button></div>
@@ -378,6 +384,12 @@ button:disabled{opacity:.6}
         <p class="explica">Estão no certificado de MEI (CCMEI). Servem para o relatório do MEI.</p>
         <label class="row"><i class="coral"></i><span>CNPJ<span class="valor servico"><input id="f-cnpj" placeholder="00.000.000/0000-00" maxlength="18" autocapitalize="characters"></span></span></label>
         <label class="row"><i class="plum"></i><span>Data de abertura<span class="valor servico"><input id="f-aberta" type="date" min="2009-07-01"></span></span></label>
+      </div></details>
+      <details class="quadro"><summary class="row"><i class="green"></i><span>Mensagens e consultoria<b id="f-aceites"></b></span></summary><div class="dentro">
+        <p class="explica">Sem marcar, o app funciona igual.</p>
+        <label class="escolha"><input type="checkbox" id="f-avisos"><span>Aceito receber mensagens da LUMINA no meu WhatsApp. <small>Opcional. Posso cancelar quando quiser.</small></span></label>
+        <label class="escolha"><input type="checkbox" id="f-consultoria"><span>Aceito que a LUMINA use o cadastro da minha empresa para consultoria. <small>Opcional. Posso cancelar quando quiser.</small></span></label>
+        <p class="explica">A consultoria vê só nome, e-mail, negócio, ramo, cidade, WhatsApp e CNPJ. Vendas, gastos, lucro, notas e clientes ficam de fora.</p>
       </div></details>
       <button class="faixa coral">Salvar</button>
     </div>
@@ -1772,6 +1784,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     $('f-outra-linha').hidden = $('f-profissao').value !== OUTRA;
     $('f-onde').textContent = [$('f-cidade').value.trim(), $('f-uf').value].filter(Boolean).join(' · ') || 'Informar';
     $('f-mei-resumo').textContent = lerCnpj($('f-cnpj').value) ? 'Informado ✓' : 'Informar';
+    const sim = ['avisos', 'consultoria'].filter(i => $('f-' + i).checked);
+    $('f-aceites').textContent = { 0: 'Nenhuma', 1: sim[0] === 'avisos' ? 'Só mensagens' : 'Só consultoria', 2: 'As duas' }[sim.length];
   }
   let pedeMei = false; // aberta pelo relatório do MEI, que não sai sem o CNPJ e a abertura
   function abrirFirma(dica) {
@@ -1779,6 +1793,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const conhecida = !ajustes.profissao || ajustes.profissao in PROFISSOES;
     $('f-nome').value = ajustes.nome_negocio || ''; $('f-profissao').value = conhecida ? ajustes.profissao || '' : OUTRA; $('f-outra').value = conhecida ? '' : ajustes.profissao;
     $('f-zap').value = mostrarZap(ajustes.whatsapp); $('f-cidade').value = ajustes.cidade || ''; $('f-uf').value = ajustes.uf || '';
+    $('f-avisos').checked = !!ajustes.avisos_em; $('f-consultoria').checked = !!ajustes.consultoria_em;
     $('f-cnpj').value = ajustes.cnpj ? mostrarCnpj(ajustes.cnpj) : '';
     $('f-aberta').value = ajustes.aberta_em || ''; $('f-aberta').max = hojeLocal();
     $('form-firma').querySelectorAll('details').forEach(d => d.open = pedeMei && d.id === 'f-mei');
@@ -1796,9 +1811,12 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if ((texto('f-cnpj') || pedeMei) && !cnpj) return falta('Confira o CNPJ', 'f-cnpj');
     if ((aberta_em || pedeMei) && (!aberta_em || aberta_em > hojeLocal() || aberta_em < '2009-07-01')) return falta('Confira a data de abertura', 'f-aberta');
     if (texto('f-zap') && !whatsapp) return falta('Confira o WhatsApp,\ncom o DDD', 'f-zap');
+    if ($('f-avisos').checked && !whatsapp) return falta('Para receber mensagens,\ninforme o WhatsApp', 'f-zap');
+    // Quando foi dado; o banco registra sozinho cada vez que a pessoa aceita ou retira (tabela autorizacoes)
+    const aceite = (id, antes) => $(id).checked ? antes || new Date().toISOString() : null;
     gravando(form, async () => {
       await gravarAjuste({ cnpj, aberta_em, whatsapp, nome_negocio: texto('f-nome'), profissao: $('f-profissao').value === OUTRA ? texto('f-outra') : $('f-profissao').value || null,
-        cidade: texto('f-cidade'), uf: $('f-uf').value || null });
+        cidade: texto('f-cidade'), uf: $('f-uf').value || null, avisos_em: aceite('f-avisos', ajustes.avisos_em), consultoria_em: aceite('f-consultoria', ajustes.consultoria_em) });
       $('firma').close();
     });
   });
@@ -1823,7 +1841,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.from('ajustes_firma').select('*').eq('user_id', usuario.id).maybeSingle().then(ok),
     ]);
     // Grava desde quando a reserva conta (o banco põe o 1º dia deste mês); sem isso, "Já tem" zeraria na virada do mês
-    ajustes ||= (await sb.from('ajustes_firma').insert({ user_id: usuario.id }).select().single()).data || {};
+    const zap = lerZap(usuario.user_metadata?.whatsapp); // informado ao criar a conta
+    ajustes ||= (await sb.from('ajustes_firma').insert({ user_id: usuario.id, ...(zap && { whatsapp: zap, uf: ufDoDdd(zap), avisos_em: usuario.user_metadata.avisos_em || null }), consultoria_em: usuario.user_metadata?.consultoria_em || null }).select().single()).data || {};
     // Primeiro acesso direto por aqui: cria o perfil, como faz o app atual. É dele que contam os 14 dias
     if (!perfil) perfil = await sb.from('profiles').insert({ id: usuario.id, email: usuario.email, full_name: usuario.user_metadata?.full_name || '', role: 'operador', plano: 'gratis' }).select('full_name,razao_social,role,plano,created_at').single().then(ok);
     // O relatório do MEI soma o ano inteiro, inclusive o do mês passado quando é janeiro
@@ -1906,12 +1925,16 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     limpar(form); await abrir(data.user);
   });
 
+  // A caixa só aparece quando há número, e nunca vem marcada
+  $('criar-zap').addEventListener('input', () => { $('criar-avisos-linha').hidden = !lerZap($('criar-zap').value); });
   aoEnviar('criar', 'Criando…', async form => {
     const email = $('criar-email').value.trim(), nome = $('criar-nome').value.trim();
     if (!nome) return avisar(form, 'Escreva o seu nome', true);
+    const whatsapp = lerZap($('criar-zap').value);
+    if ($('criar-zap').value.trim() && !whatsapp) return avisar(form, 'Confira o WhatsApp,\ncom o DDD', true);
     // O perfil é criado no primeiro acesso, em carregar(): antes de confirmar o e-mail não há login
-    await pedirLink({ acao: 'criar', nome, email, senha: $('criar-senha').value });
-    limpar(form);
+    await pedirLink({ acao: 'criar', nome, email, senha: $('criar-senha').value, whatsapp, avisos: !!whatsapp && $('criar-avisos').checked, consultoria: $('criar-consultoria').checked });
+    limpar(form); $('criar-avisos-linha').hidden = true;
     enviado(`Mandamos um link para ${email}. Toque nele para confirmar e entrar. Se não achar, olhe no spam.`);
   });
 

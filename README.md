@@ -149,6 +149,10 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 12. **Minha empresa** (Menu): nome do negócio, profissão, WhatsApp, cidade, estado (sai do DDD), CNPJ e data de abertura, em `ajustes_firma`. Nada é obrigatório; o relatório do MEI abre esta folha quando precisa do CNPJ. Não fica em `profiles` porque os administradores leem essa tabela inteira: em `ajustes_firma` cada pessoa só vê o que é seu
 
+13. **Aceites e consultoria**: criar conta aceita WhatsApp (opcional) e dois aceites desmarcados, mensagens e consultoria, por `/api/conta`; os dois podem mudar em "Minha empresa"
+   - `avisos_em` e `consultoria_em` valem enquanto preenchidos; a tabela `autorizacoes` guarda a data de cada aceite e retirada, escrita só pelo banco
+   - `/admin`, Consultoria: lista só quem aceitou e só o cadastro, pela função `cadastros_para_consultoria`, que recusa quem não é administrador
+
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
 2. `/pricing` mostra o plano único e leva para `/novo`
