@@ -1919,7 +1919,7 @@ valor_total: apenas números com ponto decimal. Campos não encontrados: string 
     const content = isImg
       ? [{type:'image',source:{type:'base64',media_type:mimeType,data:base64.split(',')[1]}},{type:'text',text:PROMPT}]
       : [{type:'text',text:PROMPT+'\n\nDocumento não é imagem — retorne JSON com campos vazios.'}];
-    const resp = await chamarIA({model:'claude-sonnet-4-5',max_tokens:800,messages:[{role:'user',content}]});
+    const resp = await chamarIA({model:'claude-sonnet-5-6',max_tokens:4000,output_config:{effort:'low'},messages:[{role:'user',content}]});
     const data = await resp.json();
     stopProgress();
     if(data.error) throw new Error(data.error);
@@ -2845,8 +2845,9 @@ async function gerarRelatorio(tipo){
   };
   try {
     const resp = await chamarIA({
-        model: 'claude-sonnet-4-5',
-        max_tokens: 1500,
+        model: 'claude-sonnet-5-6',
+        max_tokens: 6000, // inclui o raciocínio da IA, não só o texto
+        output_config: { effort: 'low' },
         messages: [{
           role: 'user',
           content: listaDesp.length || listaRec.length ? prompts[tipo] : 'Informe que não há dados lançados ainda e oriente o usuário. Responda em português.'
@@ -3013,8 +3014,9 @@ Regras:
 
   try {
     const resp = await chamarIA({
-        model: 'claude-sonnet-4-5',
-        max_tokens: 4000,
+        model: 'claude-sonnet-5-6',
+        max_tokens: 8000, // inclui o raciocínio da IA, não só o texto
+        output_config: { effort: 'low' },
         messages: [{ role: 'user', content: prompt }]
     });
 
