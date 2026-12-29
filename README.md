@@ -20,7 +20,7 @@ SaaS de gestão financeira inteligente para pequenas empresas. Originado no segm
 | Hospedagem | Vercel |
 | Pagamento | Asaas (PIX, boleto — cartão desativado na UI até implementação completa) |
 | IA | Anthropic Claude Sonnet (via `/api/claude.js`, só para usuários logados) |
-| PWA | Service Worker (`sw.js`) + `manifest.json` |
+| PWA | `novo.webmanifest`, sem cópia offline. O `sw.js` só apaga a cópia que o app antigo deixou nos aparelhos |
 | Estilo | CSS puro no HTML, dark mode via `prefers-color-scheme` |
 | Gráficos | Chart.js v4 (via CDN) — gráfico histórico do dashboard |
 
@@ -58,11 +58,12 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 ## Mapa de rotas/telas
 
 ### Arquivos HTML (rotas no `vercel.json`)
-- `/*` → `public/index.html` — app principal (SPA)
+- `/` e qualquer outro endereço → `public/novo.html` — o app Minha Firma para prestadores de serviço (11 telas), desde 29/12/2026
+- `/antigo` → `public/index.html` — app antigo (SPA), com o mesmo login e os mesmos dados. Não aparece em buscas, não é instalável, e "Criar conta" e "Esqueci minha senha" levam ao app novo. **Para voltar atrás:** desfazer o PR da troca (rota final do `vercel.json`)
 - `/beta` → `public/beta.html` — landing do programa beta com formulário
 - `/pricing` → `public/pricing.html` — o plano de R$ 29, com botão para `/novo`
 - `/admin` → `public/admin.html` — painel administrativo (acesso: https://minhafirma.app/admin — login próprio)
-- `/novo` → `public/novo.html` — telas novas do Minha Firma para prestadores de serviço (11 telas); usa o mesmo login e banco do app principal, que continua igual em `/`
+- `/novo` → `public/novo.html` — o mesmo app de `/`; continua valendo para e-mails, favoritos e apps já instalados
 - `/obrigado` → `public/obrigado.html` — página de confirmação pós-pagamento (destino do link de retorno do Asaas)
 
 ### Telas internas da SPA (`public/index.html`)
@@ -223,7 +224,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 ## Pendências
 
-- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; trocar a página inicial; validar o plano `mei` com um pagamento real.
+- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; validar o plano `mei` com um pagamento real.
 
 - ⬜ **Downgrade automático por inadimplência** — resolvido no plano `mei` (29/12/2026, por `pago_ate`); falta nos planos antigos. Texto original: hoje o webhook do Asaas (`webhook-asaas.js`) só **sobe** o plano ao confirmar pagamento; não há mecanismo que **desça** quando o cliente para de pagar. Regra desejada: "cliente que não paga por ~1 mês volta automaticamente para Grátis, sem perder os dados lançados (poderá voltar a pagar e reencontrar tudo)". Implementação: reagir a eventos de cancelamento/atraso do Asaas (ex.: `PAYMENT_OVERDUE`, `SUBSCRIPTION_DELETED`) e setar `plano='gratis'`. Mexe em pagamento e dado de usuário — tratar como workstream próprio com autorização explícita. O teste de reversão das contas UDSHOP/CONECTADOSCPA fica para quando esse mecanismo existir (foram rebaixadas manualmente em 24/06/2026).
 - ⬜ **Etapa 2 do orçamento — versão limitada no Grátis vs completa no pago (frente estratégica, junto do redesenho de planos)** — a Etapa 1 liberou o orçamento completo e igual para todos os planos. Como isso tirou um diferencial do Enterprise, a Etapa 2 deve definir uma versão **limitada** do orçamento no Grátis (prova o conceito) e completa nos pagos (poder total) — meio-termo para manter a porta de entrada universal sem perder o orçamento como diferencial. Decisão do **limite** (quantas categorias? quantos meses? algum recurso só no pago?) ainda não tomada — não definir no impulso; tratar junto do **redesenho de planos** (fronteira grátis vs pago) e idealmente após observação de ativação ao vivo. Avaliar também se o limite de 10 lançamentos do Grátis atrita com a estratégia de ativação.
