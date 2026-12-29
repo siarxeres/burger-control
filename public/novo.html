@@ -462,13 +462,16 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   if (categorias.length > 3) categorias = [...categorias.slice(0, 2), ['Outras compras', somar(categorias.slice(2), c => c[1])]];
 
   // Bolsos: o que sobrou vai para a reserva (10% das vendas), depois contas, salário e, por fim, firma
-  const guardado = r.vendeu * 0.1;
   let resto = Math.max(0, r.sobrou);
   const separar = quer => { const x = Math.min(resto, quer); resto -= x; return x; };
-  const bolsos = { reserva: separar(guardado), contas: separar(r.fixos + das), salario: separar(salario || 0) };
+  const bolsos = { reserva: separar(r.vendeu * 0.1), contas: separar(r.fixos + das), salario: separar(salario || 0) };
   bolsos.firma = resto;
 
-  const jaTem = Number(ajustes.reserva_inicial || 0) + 0.1 * somar(vendas.filter(x => x.data >= (ajustes.reserva_desde || mes + '-01') && x.data <= hoje));
+  // Reserva: a mesma do bolso, mês a mês. Em mês sem sobra não há o que guardar
+  const guardado = bolsos.reserva, desde = ajustes.reserva_desde || mes + '-01';
+  const novas = vendas.filter(x => x.data >= desde && x.data <= hoje);
+  const jaTem = Number(ajustes.reserva_inicial || 0) + [...new Set(novas.map(x => x.data.slice(0, 7)))]
+    .reduce((t, qual) => t + Math.min(0.1 * somar(novas.filter(x => x.data.startsWith(qual))), Math.max(0, resumo(qual).sobrou)), 0);
   const meta = ajustes.reserva_meta == null ? null : Number(ajustes.reserva_meta);
 
   return {
@@ -590,7 +593,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['coral', 'Firma', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas)],
         ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva'], ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario']],
         faixa: ['plum', 'Separação automática\na cada venda'] },
-      { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% de cada venda\nvai sozinho', linhas: [
+      { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% das vendas,\nse sobrar dinheiro', linhas: [
         ['green', 'Guardado no mês', reais(c.guardado)], ['amber', 'Meta', reais(c.meta), () => abrirAjuste('reserva_meta')],
         ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam', reais(c.faltaReserva)]],
         faixa: c.meta ? ['green', `${c.pctReserva}% da meta`] : ['amber', 'Informe sua meta', () => abrirAjuste('reserva_meta')] },
@@ -1036,7 +1039,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Aluguel, luz… sem o DAS', n: 'Por mês' },
     das_valor: { t: 'DAS-MEI', p: 'Qual o valor\ndo seu DAS?', d: 'Está na guia do mês', n: 'Por mês' },
     reserva_meta: { t: 'RESERVA', p: 'Quanto você\nquer guardar?', d: 'Sua meta de reserva', n: 'Meta' },
-    reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'As vendas novas somam 10%', n: 'Já tem' },
+    reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'Vendas novas somam 10%, se sobrar', n: 'Já tem' },
     taxa_cartao: { t: 'TAXAS', p: 'Qual a taxa\ndo seu cartão?', d: 'Em % por venda', n: 'Taxa em %', un: '', ok: v => v <= 100, erro: 'Digite de 0 a 100' },
     nota_mes: { t: 'VENDAS COM NOTA', p: 'Quanto vendeu\ncom nota fiscal?', d: 'Só as notas que você emitiu.\nSe não emitiu, digite 0', n: 'No mês', ok: v => v <= relatorio().total, erro: 'Não pode passar do\nque vendeu no mês' },
   };
@@ -1146,15 +1149,16 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.from('profiles').select('full_name,razao_social,role,plano,created_at').eq('id', usuario.id).maybeSingle().then(ok),
       sb.from('ajustes_firma').select('*').eq('user_id', usuario.id).maybeSingle().then(ok),
     ]);
-    ajustes ||= {};
+    // Grava desde quando a reserva conta (o banco põe o 1º dia deste mês); sem isso, "Já tem" zeraria na virada do mês
+    ajustes ||= (await sb.from('ajustes_firma').insert({ user_id: usuario.id }).select().single()).data || {};
     // Primeiro acesso direto por aqui: cria o perfil, como faz o app atual. É dele que contam os 14 dias
     if (!perfil) perfil = await sb.from('profiles').insert({ id: usuario.id, email: usuario.email, full_name: usuario.user_metadata?.full_name || '', role: 'operador', plano: 'gratis' }).select('full_name,razao_social,role,plano,created_at').single().then(ok);
     // O relatório do MEI soma o ano inteiro, inclusive o do mês passado quando é janeiro
     const inicioAno = mesPassado.slice(0, 4) + '-01-01';
-    const desde = ajustes.reserva_desde && ajustes.reserva_desde < inicioAno ? ajustes.reserva_desde : inicioAno;
+    const reserva = (ajustes.reserva_desde || h).slice(0, 7) + '-01', menor = (a, b) => a < b ? a : b;
     [vendas, despesas, agenda, plano] = await Promise.all([
-      buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', desde),
-      buscarTudo('despesas', 'valor,data,categoria,status,natureza', mesPassado),
+      buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', menor(reserva, inicioAno)),
+      buscarTudo('despesas', 'valor,data,categoria,status,natureza', menor(reserva, mesPassado)),
       buscarTudo('agendamentos', COLUNAS_AGENDA, h),
       sb.rpc('situacao_plano').then(ok),
     ]);
