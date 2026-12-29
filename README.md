@@ -154,7 +154,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - No fim, **atendimentos por mês** (`metaDoMes`) = (salário + contas fixas + DAS) ÷ o que fica de cada atendimento (preço − taxa do cartão − materiais com preço), arredondado para cima. Material sem preço fica fora, e a tela avisa
    - Voltar (em cima) e Continuar (embaixo) ficam presos na tela, também com o teclado do iPhone aberto (`caberNaTela`). As barrinhas do topo levam aos passos já vistos, e o voltar do celular volta um passo (`irAoPasso` e o histórico). O que foi digitado e não salvo fica em `sessionStorage` até concluir ou sair da conta
    - Não cria venda: "Anote a primeira venda" abre a "+ Nova venda" de sempre
-   - O valor pronto do DAS de quem só presta serviço fica em `DAS_SERVICO`: **2027 só entra depois de confirmado o salário mínimo**; sem o ano na lista, o atalho some e a pessoa digita
+   - **DAS sugerido** (`dasSugerido`): vem preenchido no passo 3 e na tela do DAS, e só é gravado quando a pessoa confirma; "Não sou MEI" grava 0. `DAS_SERVICO` guarda o valor pelo mês em que a guia vence: R$ 86,05 até janeiro de 2027 e R$ 92,15 a partir de fevereiro (mínimo de R$ 1.743, Decreto 13.219/2026). **Confirmar antes de abril de 2027** se entra mais R$ 1 de CBS e IBS; depois de `DAS_CONFERIDO_ATE`, a tela pede para conferir na guia. Contas que já têm DAS gravado não mudam sozinhas
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
