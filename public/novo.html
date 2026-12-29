@@ -452,6 +452,12 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const margem = r.vendeu > 0 && r.sobrou > 0 ? r.sobrou / r.vendeu : 1;
   const distancia = r.lucro == null ? null : r.lucro / margem; // positivo: vendeu acima do equilíbrio
 
+  // Quantos atendimentos faltam para empatar, pelo valor médio das vendas (cada venda conta como um).
+  // No começo do mês, sem venda ainda, usa a média do mês passado
+  const ticket = r.v.length ? r.vendeu / r.v.length : null;
+  const media = ticket || (ant.v.length ? ant.vendeu / ant.v.length : null);
+  const faltaAtender = distancia == null || !media ? null : Math.max(0, Math.ceil(-distancia / media - 1e-9));
+
   const vHoje = r.v.filter(x => x.data === hoje);
   const pix = somar(vHoje.filter(x => /pix/i.test(x.forma_pagamento || '')));
   const cartao = somar(vHoje.filter(ehCartao)), taxas = taxa(vHoje);
@@ -482,7 +488,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
     guardado, jaTem, meta, faltaReserva: meta == null ? null : Math.max(0, meta - jaTem),
     pctReserva: meta ? Math.min(100, Math.floor(jaTem / meta * 100)) : null,
     melhorServico: servicosDe(r.v)[0] || null,
-    qtd: r.v.length, ticket: r.v.length ? r.vendeu / r.v.length : null,
+    qtd: r.v.length, ticket, faltaAtender,
     variacao: ant.vendeu > 0 && ant.lucro > 0 ? Math.round((r.lucro / ant.lucro - 1) * 100) : null,
     dasReservado: das > 0 && bolsos.contas >= das, dasPago: ajustes.das_pago_em === mes,
   };
@@ -570,7 +576,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver o lucro real', '#salario']
           : c.passou ? ['green', 'Você já passou do\nponto de equilíbrio ✓', '#equilibrio']
           : ['amber', `Faltam ${reais(c.faltaVender)}\npara empatar`, '#equilibrio'] },
-      { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Receber sem\nmaquininha', sub: 'Pix pelo app ou cartão\nconectado', linhas: [
+      { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Anote a venda,\npronto!', sub: 'Hoje, no Pix\ne no cartão', linhas: [
         ['green', 'Pix hoje', reais(c.pix)], ['coral', 'Cartão', reais(c.cartao)],
         ['amber', 'Taxas', reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
         faixa: ['coral', '+ Nova venda', abrirVenda] },
@@ -586,13 +592,15 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
       { id: 'equilibrio', rotulo: '5 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', sub: 'Meta do mês', linhas: [
         ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos')], ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
-        ['green', 'Faltam', reais(c.faltaVender) + (c.passou ? ' ✓' : '')], ['plum', 'Acima da meta', reais(c.acima)]],
+        ['green', 'Faltam', reais(c.faltaVender) + (c.passou ? ' ✓' : '')],
+        ['coral', 'Atendimentos que faltam', c.salario == null ? '—' : c.passou || c.faltaAtender === 0 ? 'Nenhum ✓' : c.faltaAtender == null ? 'Anote uma venda' : `Cerca de ${c.faltaAtender.toLocaleString('pt-BR')}`],
+        ['plum', 'Acima da meta', reais(c.acima)]],
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver quanto falta', '#salario']
           : c.passou ? ['green', 'Daqui pra frente\né lucro'] : ['amber', 'Ainda falta vender\npara ter lucro'] },
       { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: 'Nada de misturar\ncasa e firma', linhas: [
         ['coral', 'Firma', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas)],
         ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva'], ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario']],
-        faixa: ['plum', 'Separação automática\na cada venda'] },
+        faixa: ['plum', 'O app refaz a conta\na cada venda'] },
       { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% das vendas,\nse sobrar dinheiro', linhas: [
         ['green', 'Guardado no mês', reais(c.guardado)], ['amber', 'Meta', reais(c.meta), () => abrirAjuste('reserva_meta')],
         ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam', reais(c.faltaReserva)]],
@@ -605,9 +613,9 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         faixa: c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : c.dasReservado ? ['amber', 'DAS já reservado\nno bolso Contas', '#bolsos']
           : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
       { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: 'Sem planilha,\nsem contador no zap', linhas: [
-        ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket)], ['amber', 'Clientes', `${c.qtd} no mês`],
+        ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket)], ['amber', 'Atendimentos', `${c.qtd} no mês`],
         ['plum', 'Lucro', reais(c.lucro) + (c.variacao == null ? '' : ` ${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}%`)]],
-        faixa: ['plum', 'Relatório pronto\npara o DAS-MEI ✓', abrirRelatorio] },
+        faixa: ['plum', 'Relatório do MEI\npronto em PDF ✓', abrirRelatorio] },
     ];
   };
 
