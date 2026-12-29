@@ -1050,13 +1050,13 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   function telaInsumos() {
     const s = el('section', 'tela'), h2 = el('h2'), corpo = el('div', 'corpo'), sem = insumos.filter(i => i.preco == null).length;
     s.id = 'despensa'; s.setAttribute('aria-label', 'Meus insumos'); h2.append(el('span', '', '11 · MEUS INSUMOS'));
-    corpo.append(el('h3', '', 'Mudou o preço,\nmuda tudo'), el('p', '', sem ? `Atenção: falta o preço\nde ${quantos(sem, 'insumo', 'insumos')}` : insumos.length ? `${quantos(insumos.length, 'insumo', 'insumos')}\nToque para mudar o preço` : 'Leia uma nota ou\ncadastre o primeiro'));
+    corpo.append(el('h3', '', 'Mudou o preço,\nmuda tudo'), el('p', '', sem ? `Atenção: falta o preço\nde ${quantos(sem, 'insumo', 'insumos')}` : insumos.length ? `${quantos(insumos.length, 'insumo', 'insumos')}\nToque para mudar o preço` : (ITENS_NA_FOTO ? 'Leia uma nota ou' : 'Leia o XML da nota ou') + '\ncadastre o primeiro'));
     [...insumos].sort((a, b) => (b.preco == null) - (a.preco == null) || a.nome.localeCompare(b.nome, 'pt-BR')).forEach(i => {
       const l = comAcao(() => abrirInsumo(i), 'row'), t = el('span', '', `${i.nome} · ${quandoFoi(i)}`), seta = i.preco == null || i.preco_antes == null || +i.preco === +i.preco_antes ? '' : +i.preco > +i.preco_antes ? ' ↑' : ' ↓';
       t.append(el('b', i.preco == null ? 'perde' : '', i.preco == null ? 'Falta o preço' : reais(+i.preco) + seta)); l.append(el('i', i.preco == null ? 'coral' : i.origem === 'nota' ? 'green' : 'amber'), t); corpo.append(l);
     });
     const novo = comAcao(() => abrirInsumo(), 'faixa coral'), ler = comAcao(fotografar, 'faixa green');
-    novo.append(el('span', '', '+ Novo insumo')); ler.append(el('span', '', 'Atualizar pela nota')); corpo.append(ler, novo);
+    novo.append(el('span', '', '+ Novo insumo')); ler.append(el('span', '', ITENS_NA_FOTO ? 'Atualizar pela nota' : 'Atualizar pelo XML da nota')); corpo.append(ler, novo);
     s.append(h2, corpo);
     return s;
   }
