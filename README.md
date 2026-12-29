@@ -147,11 +147,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - Nota mais antiga que o preço atual vem desmarcada. Nota já lançada tem o botão "só atualizar os meus insumos", que não cria despesa. Nota emitida pela própria firma não mexe em preço
    - No XML os itens são lidos no aparelho, sem custo novo; em foto e PDF a IA devolve até 60 itens
 
-12. **Minha empresa e consultoria** (Menu):
-   - **Criar conta**: WhatsApp opcional e dois aceites desmarcados (mensagens e consultoria), que passam por `/api/conta`
-   - **Minha empresa**: nome do negócio, profissão, WhatsApp, cidade, CNPJ e abertura, em `ajustes_firma`. Nada é obrigatório. Não fica em `profiles` porque os administradores leem essa tabela inteira
-   - **Aceites**: `avisos_em` e `consultoria_em` valem enquanto preenchidos; a tabela `autorizacoes` guarda a data de cada aceite e retirada, escrita só pelo banco
-   - **Consultoria** (`/admin`): lista só quem aceitou e só o cadastro, pela função `cadastros_para_consultoria`, que recusa quem não é administrador
+12. **Minha empresa** (Menu): nome do negócio, profissão, WhatsApp, cidade, estado (sai do DDD), CNPJ e data de abertura, em `ajustes_firma`. Nada é obrigatório; o relatório do MEI abre esta folha quando precisa do CNPJ. Não fica em `profiles` porque os administradores leem essa tabela inteira: em `ajustes_firma` cada pessoa só vê o que é seu
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
