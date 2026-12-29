@@ -123,6 +123,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 3. Salário, custos fixos, reserva, DAS e taxa do cartão ficam em `ajustes_firma` (uma linha por pessoa, acesso só à própria linha); toca-se no item da tela para alterar
 4. **Foto da nota** (tela Compras): aceita foto (JPG, PNG), PDF ou XML da nota (até 3 MB). No XML (NF-e, NFC-e, SAT, nota de serviço), valores, data e emitente são lidos no aparelho e a IA recebe só os nomes dos itens, para separar por categoria. A foto é reduzida no aparelho e enviada a `/api/claude` (modelo `claude-sonnet-5-6`, resposta em formato fixo). A IA encaixa os itens em uma lista fixa (`CATEGORIAS_COMPRA` e `CONTAS_DO_MES`, em `novo.html`; o que não encaixa vira "Outros"); a pessoa confere, troca pela lista ou cria uma categoria própria (guardada em `ajustes_firma.categorias` e usada nas próximas notas) e salva, gerando uma despesa por categoria (`ia = true`, centro de custo Operacional, `natureza` fixa nas contas do mês). A tela Compras mostra as duas maiores e soma o resto em "Outras compras". O arquivo não é guardado. HEIC (foto de iPhone) só abre no próprio iPhone; no computador o app explica isso. O app avisa se a soma não bate com o total, se a nota já foi lançada ou se a data não foi lida. Em nota de outro mês, a pessoa escolhe: contar neste mês (a despesa entra com a data de hoje e a data da nota vai para `obs`) ou no mês da nota. A leitura conta no limite do plano (item 8)
 5. **Agenda** (tela 4): "+ Marcar horário" pede cliente, dia e hora, e aceita serviço e valor → tabela `agendamentos` (cada pessoa só vê os próprios). A tela mostra 4 horários: os de hoje e, se sobrar lugar, os dos próximos dias. Tocar em um horário altera ou desmarca. Marcar não gera venda
+   - **WhatsApp do cliente** (opcional): quem marcou no último ano aparece para tocar, com nome, número e serviço. Em um horário já marcado, "Enviar lembrete pelo WhatsApp" abre a conversa com o texto pronto; quem envia é a própria pessoa
 6. **Relatório do MEI** (botão da tela 9): vendas do mês e do ano, quanto foi vendido com nota (a pessoa informa) e quanto falta para o limite anual. Gera em PDF, no próprio aparelho e sem biblioteca, o modelo do governo "Relatório Mensal das Receitas Brutas". CNPJ, abertura e valores com nota ficam em `ajustes_firma`. O limite de cada ano fica em `LIMITES_MEI`, em `novo.html`: **2027 só entra depois de confirmado** (LC 238/2026, art. 3º). Não atende o MEI caminhoneiro, não gera a guia do DAS e não envia a declaração anual
 7. Regras de cálculo (função `calcular`, em `novo.html`):
    - **Lucro real** = vendas − gastos − custos fixos − DAS − salário (os descontos do salário e do DAS foram decididos em 29/12/2026)
@@ -145,13 +146,6 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - Os itens vêm do **XML** da nota. Na foto e no PDF o código existe, mas fica desligado até ser testado com notas reais: abrir `/novo?foto-itens` liga só naquele aparelho (`ITENS_NA_FOTO`)
    - Nota mais antiga que o preço atual vem desmarcada. Nota já lançada tem o botão "só atualizar os meus insumos", que não cria despesa. Nota emitida pela própria firma não mexe em preço
    - No XML os itens são lidos no aparelho, sem custo novo; em foto e PDF a IA devolve até 60 itens
-
-12. **Contatos e Minha empresa** (Menu):
-   - **Agenda**: WhatsApp opcional do cliente. Quem marcou no último ano aparece para tocar. "Enviar lembrete" abre a conversa com o texto pronto; quem envia é a própria pessoa
-   - **Criar conta**: WhatsApp opcional e dois aceites desmarcados (mensagens e consultoria), que passam por `/api/conta`
-   - **Minha empresa**: nome do negócio, profissão, WhatsApp, cidade, CNPJ e abertura, em `ajustes_firma`. Nada é obrigatório. Não fica em `profiles` porque os administradores leem essa tabela inteira
-   - **Aceites**: `avisos_em` e `consultoria_em` valem enquanto preenchidos; a tabela `autorizacoes` guarda a data de cada aceite e retirada, escrita só pelo banco
-   - **Consultoria** (`/admin`): lista só quem aceitou e só o cadastro, pela função `cadastros_para_consultoria`, que recusa quem não é administrador
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
