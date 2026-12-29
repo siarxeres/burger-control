@@ -207,5 +207,9 @@ body{
   </div>
 </main>
 
+<script>
+// Quem assinou pelas telas novas volta para elas
+if (new URLSearchParams(location.search).get('de') === 'novo') document.querySelectorAll('a[href="/"]').forEach(a => { a.href = '/novo'; });
+</script>
 </body>
 </html>

@@ -879,26 +879,14 @@ async function confirmarAssinatura(){
   btnEl.disabled = true;
 
   try {
-    const { data: profile } = await sb.from('profiles')
-      .select('full_name, email').eq('id', sessionUser.id).single();
-
-    const d      = planosData[checkoutState.planoId] || FALLBACK[checkoutState.planoId] || {};
+    const { data: { session } } = await sb.auth.getSession();
     const ciclo  = planoAtual === 'anual' ? 'YEARLY' : 'MONTHLY';
-    const valor  = planoAtual === 'anual' ? (d.preco_anual ?? 0) * 12 : (d.preco_mensal ?? 0);
 
     const resp = await fetch('/api/asaas', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        cliente:   profile?.full_name || sessionUser.email,
-        email:     profile?.email     || sessionUser.email,
-        cpfcnpj:  docVal,
-        planoId:  checkoutState.planoId,
-        valor,
-        ciclo,
-        metodo:   checkoutState.metodo,
-        descricao: `Plano ${checkoutState.planoNome} - Minha Firma`
-      })
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + (session?.access_token || '') },
+      // O preço é definido no servidor, pela tabela de planos
+      body: JSON.stringify({ cpfcnpj: docVal, planoId: checkoutState.planoId, ciclo, metodo: checkoutState.metodo })
     });
 
     const data = await resp.json();
