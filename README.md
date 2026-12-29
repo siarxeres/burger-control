@@ -117,10 +117,10 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
 2. "+ Nova venda" pede valor e forma de pagamento → insere em `receitas`
 3. Salário, custos fixos, reserva, DAS e taxa do cartão ficam em `ajustes_firma` (uma linha por pessoa, acesso só à própria linha); toca-se no item da tela para alterar
 4. Regras de cálculo (função `calcular`, em `novo.html`):
-   - **Lucro real** = vendas − gastos − custos fixos − salário (o desconto do salário foi decidido em 29/12/2026)
+   - **Lucro real** = vendas − gastos − custos fixos − DAS − salário (os descontos do salário e do DAS foram decididos em 29/12/2026)
    - **Gastos** = despesas do mês, sem as rejeitadas, as de custo fixo/imposto e o pró-labore, mais a taxa do cartão
-   - **Custos fixos** = valor informado; se não houver, a soma das despesas de custo fixo/imposto lançadas no mês
-   - **Bolsos**: o que sobrou vai para reserva (10% das vendas), contas, salário e, por fim, firma
+   - **Custos fixos** = valor informado; se não houver, a soma das despesas de custo fixo/imposto lançadas no mês (sem a categoria Impostos quando o DAS está informado)
+   - **Bolsos**: o que sobrou vai para reserva (10% das vendas), contas (custos fixos + DAS), salário e, por fim, firma
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
