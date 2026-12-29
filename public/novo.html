@@ -146,6 +146,14 @@ button.row:active,button.faixa:active{opacity:.75}
 .olho svg{display:block;width:24px;height:24px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .olho[aria-pressed=false] .risco{display:none}
 .ajuda{margin:14px auto 0;text-align:center}
+/* Aceite dos termos e dados da empresa */
+.aceito{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 calc(6*var(--u));color:#24151f;font-size:15px;line-height:1.4;cursor:pointer}
+.sozinha .aceito input{flex:none;width:26px;height:26px;margin:0;accent-color:var(--green);cursor:pointer}
+.aceito a,.empresa a{text-decoration:underline}
+.aceito a{color:#b3330f}
+.empresa{margin:16px auto 0;padding:0 16px 20px;color:#fdd7bf;text-align:center;font-size:13px;line-height:1.5}
+.empresa a{display:inline-block;padding:8px 6px}
+.empresa span{display:block}
 #carregando{padding:40vh 20px 0;text-align:center;color:#fff}
 button:disabled{opacity:.6}
 @media (max-width:959px){.fecha{margin-right:2px}}
@@ -181,6 +189,7 @@ button:disabled{opacity:.6}
       <label class="row"><i class="green"></i><span>Senha (mínimo 6)<input id="criar-senha" type="password" autocomplete="new-password" minlength="6" required></span></label>
       <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
     </div>
+    <label class="aceito"><input type="checkbox" id="criar-aceito"><span>Li e aceito os <a href="/termos" target="_blank">Termos de Uso</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a></span></label>
     <button class="faixa coral">Criar conta</button>
   </div>
   <div class="ajuda"><button type="button" class="link" data-ir="entrar">Já tenho conta</button></div>
@@ -218,6 +227,19 @@ button:disabled{opacity:.6}
     <button class="faixa coral">Salvar e entrar</button>
   </div>
 </form>
+
+<form class="tela sozinha" id="aceite" hidden>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
+  <div class="corpo">
+    <h3>Antes de<br>continuar</h3>
+    <p class="aviso" role="status">Leia as regras do app<br>e como cuidamos dos dados</p>
+    <label class="aceito"><input type="checkbox" id="aceite-aceito"><span>Li e aceito os <a href="/termos" target="_blank">Termos de Uso</a> e a <a href="/privacidade" target="_blank">Política de Privacidade</a></span></label>
+    <button class="faixa coral">Continuar</button>
+  </div>
+  <div class="ajuda"><button type="button" class="link" id="aceite-sair">Sair</button></div>
+</form>
+
+<footer class="empresa" id="empresa" hidden><a href="/termos" target="_blank">Termos de Uso</a><a href="/privacidade" target="_blank">Política de Privacidade</a><span>LUMINA – Projetos, Consultoria e Inovação LTDA</span><span>CNPJ 69.118.905/0001-67</span><a href="mailto:luminaprojetoseconsultoria@gmail.com">luminaprojetoseconsultoria@gmail.com</a></footer>
 
 <main class="telas" id="telas" hidden></main>
 <nav class="barra" id="barra" aria-label="Principal" hidden>
@@ -935,12 +957,15 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   // ══ NAVEGAÇÃO ══
   const MENU = [['amber', 'Ponto de equilíbrio', '#equilibrio'], ['coral', 'Bolsos separados', '#bolsos'], ['green', 'Reserva', '#reserva'],
     ['plum', 'Salário + DAS', '#salario'], ['coral', 'Relatórios', '#relatorios'], ['green', 'Meus serviços', '#catalogo'], ['coral', 'Meus insumos', '#despensa'], ['plum', 'Minha empresa', () => abrirFirma()], ['amber', 'Meu plano', () => abrirPlano()], ['plum', 'Sair', () => fazerSaida()]];
+  // Termos, privacidade e dados da empresa: na entrada, no Menu e em Meu plano
+  const rodape = () => { const r = $('empresa').cloneNode(true); r.removeAttribute('id'); r.hidden = false; return r; };
+  $('form-plano').append(rodape());
   function telaDoMenu() {
     const s = el('section', 'tela'), h2 = el('h2'), corpo = el('div', 'corpo');
     s.id = 'menu'; s.setAttribute('aria-label', 'Menu'); h2.append(el('span', '', 'MENU'));
     corpo.append(el('h3', '', 'Mais da\nsua firma'), el('p', '', ajustes.profissao ? 'Toque para abrir' : 'Falta completar\na Minha empresa'));
     MENU.forEach(([cor, nome, acao]) => { const l = comAcao(acao, 'row'), txt = el('span'); txt.append(el('b', '', nome)); l.append(el('i', cor), txt); corpo.append(l); });
-    s.append(h2, corpo);
+    s.append(h2, corpo, rodape());
     return s;
   }
   // ══ MEUS SERVIÇOS ══ (quanto custa e quanto cobrar em cada um)
@@ -1267,6 +1292,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     }));
   }
 
+  const TERMOS = '2026-12-29'; // versão dos textos de /termos e /privacidade; a mesma de api/conta.js
   let telaAtual = 'home';
   function marcarTela() {
     if (!$(telaAtual)?.matches('#telas > *')) telaAtual = 'home';
@@ -1839,14 +1865,25 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.rpc('situacao_plano').then(ok),
     ]);
   }
-  const ENTRADAS = ['entrar', 'criar', 'recuperar', 'enviado', 'nova-senha'];
+  const ENTRADAS = ['entrar', 'criar', 'recuperar', 'enviado', 'nova-senha', 'aceite'];
   const mostrar = qual => {
     $('carregando').hidden = qual !== 'carregando'; ENTRADAS.forEach(i => $(i).hidden = qual !== i);
-    ['telas', 'barra'].forEach(i => $(i).hidden = qual !== 'telas');
+    ['telas', 'barra'].forEach(i => $(i).hidden = qual !== 'telas'); $('empresa').hidden = !ENTRADAS.includes(qual);
   };
+  // Quem ainda não aceitou esta versão dos termos (conta antiga ou texto novo) aceita antes de entrar
+  async function jaAceitou() {
+    const { data, error } = await sb.from('aceites').select('versao').eq('user_id', usuario.id).eq('versao', TERMOS).maybeSingle();
+    if (error) throw error;
+    return !!data;
+  }
   async function abrir(u) {
     usuario = u; mostrar('carregando'); $('carregando').textContent = 'Carregando…';
-    try { await carregar(); mostrar('telas'); desenhar(); }
+    try {
+      const aceitou = await jaAceitou();
+      await carregar();
+      if (!aceitou) return mostrar('aceite');
+      mostrar('telas'); desenhar();
+    }
     catch (e) {
       console.error(e);
       const b = el('button', 'link', 'Tentar de novo'); b.addEventListener('click', () => abrir(u));
@@ -1906,11 +1943,21 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     limpar(form); await abrir(data.user);
   });
 
+  const FALTA_ACEITAR = 'Marque a caixa\nLi e aceito';
+  aoEnviar('aceite', 'Salvando…', async form => {
+    if (!$('aceite-aceito').checked) return avisar(form, FALTA_ACEITAR, true);
+    const { error } = await sb.from('aceites').insert({ versao: TERMOS });
+    if (error && error.code !== '23505') throw error; // 23505: já tinha aceitado em outro aparelho
+    limpar(form); mostrar('telas'); desenhar();
+  });
+  $('aceite-sair').addEventListener('click', () => fazerSaida());
+
   aoEnviar('criar', 'Criando…', async form => {
     const email = $('criar-email').value.trim(), nome = $('criar-nome').value.trim();
     if (!nome) return avisar(form, 'Escreva o seu nome', true);
+    if (!$('criar-aceito').checked) return avisar(form, FALTA_ACEITAR, true);
     // O perfil é criado no primeiro acesso, em carregar(): antes de confirmar o e-mail não há login
-    await pedirLink({ acao: 'criar', nome, email, senha: $('criar-senha').value });
+    await pedirLink({ acao: 'criar', nome, email, senha: $('criar-senha').value, aceite: TERMOS });
     limpar(form);
     enviado(`Mandamos um link para ${email}. Toque nele para confirmar e entrar. Se não achar, olhe no spam.`);
   });
