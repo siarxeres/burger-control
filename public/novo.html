@@ -45,6 +45,7 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offs
 .corpo p{height:calc(74*var(--u));padding-left:calc(3.5*var(--u));color:#6e5a68;font-size:calc(20*var(--u));line-height:calc(22.3*var(--u));white-space:nowrap}
 .row{display:flex;align-items:center;gap:calc(14*var(--u));height:calc(80*var(--u));margin-bottom:calc(12.4*var(--u));padding-left:calc(15*var(--u));background:#fff;border-radius:calc(20*var(--u));color:#6e5a68;font-size:calc(19*var(--u));line-height:calc(26.3*var(--u));white-space:nowrap}
 .row b{display:block;color:#24151f;font-size:calc(24.8*var(--u))}
+.row small{color:#6e5a68;font-weight:400;font-size:calc(17.5*var(--u))}
 .row i{flex:none;width:calc(30.5*var(--u));aspect-ratio:1;border-radius:50%}
 .faixa{display:grid;place-items:center;height:calc(83*var(--u));margin-top:calc(17*var(--u));border-radius:calc(24*var(--u));color:#fff;font-weight:700;font-size:calc(21.6*var(--u));line-height:calc(22.6*var(--u));white-space:nowrap}
 .coral{background:var(--coral)}.amber{background:var(--amber)}.green{background:var(--green)}.plum{background:var(--plum)}
@@ -826,7 +827,8 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   // Bolsos: o que sobrou vai para a reserva (10% das vendas), depois contas, salário e, por fim, firma
   let resto = Math.max(0, r.sobrou);
   const separar = quer => { const x = Math.min(resto, quer); resto -= x; return x; };
-  const bolsos = { reserva: separar(r.vendeu * 0.1), contas: separar(r.fixos + das), salario: separar(salario || 0) };
+  const metas = { reserva: r.vendeu * 0.1, contas: r.fixos + das, salario: salario || 0 };
+  const bolsos = { reserva: separar(metas.reserva), contas: separar(metas.contas), salario: separar(metas.salario) };
   bolsos.firma = resto;
 
   // Reserva: a mesma do bolso, mês a mês. Em mês sem sobra não há o que guardar
@@ -838,7 +840,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
 
   return {
     ...r, fixosMes: Math.max(r.fixos, ant.fixos), // para o preço do serviço: no começo do mês as contas ainda não foram lançadas
-    salario, pix, cartao, dinheiro, outras, vendeuHoje: somar(vHoje), taxas, caiu: pix + cartao - taxas, categorias, bolsos,
+    salario, pix, cartao, dinheiro, outras, vendeuHoje: somar(vHoje), taxas, caiu: pix + cartao - taxas, categorias, bolsos, metas,
     compras: somar(r.compras),
     faltaVender: distancia == null ? null : Math.max(0, -distancia), acima: distancia == null ? null : Math.max(0, distancia),
     passou: r.vendeu > 0 && r.lucro != null && r.lucro >= 0,
@@ -935,6 +937,11 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
 
   // ══ TELAS ══
   // Cada linha: [cor, nome, valor, ação]. Ação: '#tela' leva a outra tela; função abre algo.
+  // Quinto item, opcional: complemento menor ao lado do valor, como " de R$ 2.600" nos bolsos
+  const metaDoBolso = qual => {
+    const meta = conta.metas[qual], falta = meta - conta.bolsos[qual];
+    return !(meta > 0) ? '' : falta < 0.005 ? ' ✓ cheio' : ` de ${reais(meta >= 10000 ? Math.round(meta) : meta)}`; // sem centavos, para caber
+  };
   const telas = () => {
     const c = conta, nome = (perfil?.full_name || '').trim().split(/\s+/)[0];
     const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
@@ -968,10 +975,12 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['plum', 'Acima da meta', reais(c.acima)]],
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver quanto falta', '#salario']
           : c.passou ? ['green', 'Daqui pra frente\né lucro'] : ['amber', 'Ainda falta vender\npara ter lucro'] },
-      { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: 'Nada de misturar\ncasa e firma', linhas: [
-        ['coral', 'Firma', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas)],
-        ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva'], ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario']],
-        faixa: ['plum', 'O app refaz a conta\na cada venda'] },
+      { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: c.sobrou < 0 ? 'Este mês os gastos\npassaram das vendas' : 'Nada de misturar\ncasa e firma', linhas: [
+        ['coral', 'Firma (o que sobrar)', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas), null, metaDoBolso('contas')],
+        ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva', metaDoBolso('reserva')],
+        c.salario == null ? ['plum', 'Seu salário', 'Defina o valor', '#salario'] : ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario', metaDoBolso('salario')]],
+        // Sem sobra não há o que separar: diz quanto falta vender, para o zero não parecer erro
+        faixa: c.sobrou > 0 ? ['plum', 'O app refaz a conta\na cada venda'] : ['amber', c.sobrou < 0 ? `Venda mais de ${reais(-c.sobrou)}\npara começar a encher` : 'Anote uma venda para\ncomeçar a encher', '#vendas'] },
       { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% das vendas,\nse sobrar dinheiro', linhas: [
         ['green', 'Guardado no mês', reais(c.guardado)], ['amber', 'Meta', reais(c.meta), () => abrirAjuste('reserva_meta')],
         ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam', reais(c.faltaReserva)]],
@@ -1011,9 +1020,10 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       s.id = t.id; s.setAttribute('aria-label', t.rotulo);
       h2.append(el('span', '', t.rotulo));
       corpo.append(el('h3', '', t.titulo), el('p', '', t.sub));
-      t.linhas.forEach(([cor, nome, valor, acao]) => {
+      t.linhas.forEach(([cor, nome, valor, acao, meta]) => {
         const l = comAcao(acao, 'row'), txt = el('span', '', nome);
-        txt.append(el('b', '', valor)); l.append(el('i', cor), txt); corpo.append(l);
+        const b = el('b', '', valor); if (meta) b.append(el('small', '', meta));
+        txt.append(b); l.append(el('i', cor), txt); corpo.append(l);
       });
       const f = comAcao(t.faixa[2], 'faixa ' + t.faixa[0]);
       f.append(el('span', '', t.faixa[1])); corpo.append(f);
