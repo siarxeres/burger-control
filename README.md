@@ -20,7 +20,7 @@ SaaS de gestão financeira inteligente para pequenas empresas. Originado no segm
 | Hospedagem | Vercel |
 | Pagamento | Asaas (PIX, boleto — cartão desativado na UI até implementação completa) |
 | IA | Anthropic Claude Sonnet (via `/api/claude.js`, só para usuários logados) |
-| PWA | Service Worker (`sw.js`) + `manifest.json` |
+| PWA | `novo.webmanifest`, sem cópia offline. O `sw.js` só apaga a cópia que o app antigo deixou nos aparelhos |
 | Estilo | CSS puro no HTML, dark mode via `prefers-color-scheme` |
 | Gráficos | Chart.js v4 (via CDN) — gráfico histórico do dashboard |
 
@@ -58,11 +58,12 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 ## Mapa de rotas/telas
 
 ### Arquivos HTML (rotas no `vercel.json`)
-- `/*` → `public/index.html` — app principal (SPA)
+- `/` e qualquer outro endereço → `public/novo.html` — o app Minha Firma para prestadores de serviço (11 telas), desde 29/12/2026
+- `/antigo` → `public/index.html` — app antigo (SPA), com o mesmo login e os mesmos dados. Não aparece em buscas, não é instalável, e "Criar conta" e "Esqueci minha senha" levam ao app novo. **Para voltar atrás:** desfazer o PR da troca (rota final do `vercel.json`)
 - `/beta` → `public/beta.html` — landing do programa beta com formulário
 - `/pricing` → `public/pricing.html` — o plano de R$ 29, com botão para `/novo`
 - `/admin` → `public/admin.html` — painel administrativo (acesso: https://minhafirma.app/admin — login próprio)
-- `/novo` → `public/novo.html` — telas novas do Minha Firma para prestadores de serviço (10 telas); usa o mesmo login e banco do app principal, que continua igual em `/`
+- `/novo` → `public/novo.html` — o mesmo app de `/`; continua valendo para e-mails, favoritos e apps já instalados
 - `/termos` → `public/termos.html` e `/privacidade` → `public/privacidade.html` — Termos de Uso e Política de Privacidade (estilo em `public/textos.css`)
 - `/obrigado` → `public/obrigado.html` — página de confirmação pós-pagamento (destino do link de retorno do Asaas)
 
@@ -123,6 +124,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 3. Salário, custos fixos, reserva, DAS e taxa do cartão ficam em `ajustes_firma` (uma linha por pessoa, acesso só à própria linha); toca-se no item da tela para alterar
 4. **Foto da nota** (tela Compras): aceita foto (JPG, PNG), PDF ou XML da nota (até 3 MB). No XML (NF-e, NFC-e, SAT, nota de serviço), valores, data e emitente são lidos no aparelho e a IA recebe só os nomes dos itens, para separar por categoria. A foto é reduzida no aparelho e enviada a `/api/claude` (modelo `claude-sonnet-5-6`, resposta em formato fixo). A IA encaixa os itens em uma lista fixa (`CATEGORIAS_COMPRA` e `CONTAS_DO_MES`, em `novo.html`; o que não encaixa vira "Outros"); a pessoa confere, troca pela lista ou cria uma categoria própria (guardada em `ajustes_firma.categorias` e usada nas próximas notas) e salva, gerando uma despesa por categoria (`ia = true`, centro de custo Operacional, `natureza` fixa nas contas do mês). A tela Compras mostra as duas maiores e soma o resto em "Outras compras". O arquivo não é guardado. HEIC (foto de iPhone) só abre no próprio iPhone; no computador o app explica isso. O app avisa se a soma não bate com o total, se a nota já foi lançada ou se a data não foi lida. Em nota de outro mês, a pessoa escolhe: contar neste mês (a despesa entra com a data de hoje e a data da nota vai para `obs`) ou no mês da nota. A leitura conta no limite do plano (item 8)
 5. **Agenda** (tela 4): "+ Marcar horário" pede cliente, dia e hora, e aceita serviço e valor → tabela `agendamentos` (cada pessoa só vê os próprios). A tela mostra 4 horários: os de hoje e, se sobrar lugar, os dos próximos dias. Tocar em um horário altera ou desmarca. Marcar não gera venda
+   - **WhatsApp do cliente** (opcional): quem marcou no último ano aparece para tocar, com nome, número e serviço. Em um horário já marcado, "Enviar lembrete pelo WhatsApp" abre a conversa com o texto pronto; quem envia é a própria pessoa
 6. **Relatório do MEI** (botão da tela 9): vendas do mês e do ano, quanto foi vendido com nota (a pessoa informa) e quanto falta para o limite anual. Gera em PDF, no próprio aparelho e sem biblioteca, o modelo do governo "Relatório Mensal das Receitas Brutas". CNPJ, abertura e valores com nota ficam em `ajustes_firma`. O limite de cada ano fica em `LIMITES_MEI`, em `novo.html`: **2027 só entra depois de confirmado** (LC 238/2026, art. 3º). Não atende o MEI caminhoneiro, não gera a guia do DAS e não envia a declaração anual
 7. Regras de cálculo (função `calcular`, em `novo.html`):
    - **Lucro real** = vendas − gastos − custos fixos − DAS − salário (os descontos do salário e do DAS foram decididos em 29/12/2026)
@@ -134,12 +136,18 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 8. **Plano e teste grátis** (botão "Plano" na tela 1): a função `situacao_plano()` do banco diz se a pessoa está em teste (14 dias), em dia ou vencida. Quem já tinha conta ganhou 14 dias a partir de 29/12/2026 (`fim_do_teste`). Acabado o teste ou vencida a assinatura, a pessoa vê tudo, mas não lança venda, nota nem horário novo. O banco também recusa (`pode_lancar()`, regras `so_com_plano`), nos dois apps. "Assinar com Pix" chama `/api/asaas`
 9. **Contagem da IA**: `/api/claude` registra cada chamada em `uso_ia` (`usar_ia`) antes de gastar e devolve se a IA falhar. Vale para os dois apps: 30 por mês no plano `mei` e no teste; nos planos antigos, leituras + relatórios do plano; sem limite para admin. Passado o limite, o XML ainda é lido, sem separar por categoria
-10. **Aceite dos termos**: "Criar conta" exige marcar "Li e aceito"; `/api/conta` grava em `aceites` (pessoa, versão e data). Quem entra sem ter aceitado a versão atual (conta antiga ou texto novo) vê a tela "Antes de continuar" e só segue depois de aceitar. Ao mudar os textos, trocar a data nas duas páginas e a versão `TERMOS` em `novo.html` e em `api/conta.js`, que devem ser iguais. Os textos citam preço, limite de notas, teste, tolerância, fornecedores e forma de cancelar: mudou um deles, revisar os textos
-
-10. **Meus serviços** (Menu, tela 10; tabela `servicos`, cada pessoa só vê os próprios): cada serviço tem tempo, preço cobrado e materiais (quanto custa a embalagem e quantos atendimentos rende). O preço do material fica em `ajustes_firma.insumos` e vale para todos os serviços. Na venda e na agenda, um toque no serviço põe nome e valor. Conta (função `precoDoServico`):
+10. **Meus serviços** (Menu, tela 10; tabela `servicos`, cada pessoa só vê os próprios): cada serviço tem tempo, preço cobrado e materiais (quanto custa a embalagem e quantos atendimentos rende). O preço do material fica na tabela `insumos` (item 11) e vale para todos os serviços. Na venda e na agenda, um toque no serviço põe nome e valor. Conta (função `precoDoServico`):
    - **Hora** = (salário + custos fixos + DAS) ÷ (dias × horas com cliente por dia; 6 enquanto não informar). Sem custo fixo informado, usa o maior entre este mês e o passado
    - **Preço mínimo** = (materiais + hora × tempo) ÷ (1 − taxa do cartão). Com a agenda cheia nesse preço, o lucro real do mês é zero
    - **Sugerido** = o mesmo, deixando também a parte da firma (10%, ajustável), arredondado para cima
+
+11. **Meus insumos** (Menu, tela 11; tabelas `insumos` e `ligacoes_nota`, cada pessoa só vê o que é seu): um preço por insumo, com data e origem (à mão ou nota); mudar o preço recalcula todos os serviços e mostra antes quais passam a dar prejuízo. Os serviços guardam o nome do insumo e quantos atendimentos a embalagem rende
+   - **Itens da nota**: depois de lançar a compra (uma vez só, como antes), a tela "Itens da nota" propõe a qual insumo cada item corresponde e quantas unidades vêm na embalagem. Preço = custo do item ÷ (quantidade × embalagem). Nada muda sem a pessoa confirmar; fechar a tela deixa só a despesa. A escolha é lembrada por fornecedor em `ligacoes_nota` ("Não é insumo" também)
+   - Os itens vêm do **XML** da nota. Na foto e no PDF o código existe, mas fica desligado até ser testado com notas reais: abrir `/novo?foto-itens` liga só naquele aparelho (`ITENS_NA_FOTO`)
+   - Nota mais antiga que o preço atual vem desmarcada. Nota já lançada tem o botão "só atualizar os meus insumos", que não cria despesa. Nota emitida pela própria firma não mexe em preço
+   - No XML os itens são lidos no aparelho, sem custo novo; em foto e PDF a IA devolve até 60 itens
+
+12. **Aceite dos termos**: "Criar conta" exige marcar "Li e aceito"; `/api/conta` grava em `aceites` (pessoa, versão e data). Quem entra sem ter aceitado a versão atual (conta antiga ou texto novo) vê a tela "Antes de continuar" e só segue depois de aceitar. Ao mudar os textos, trocar a data nas duas páginas e a versão `TERMOS` em `novo.html` e em `api/conta.js`, que devem ser iguais. Os textos citam preço, limite de notas, teste, tolerância, fornecedores e forma de cancelar: mudou um deles, revisar os textos
 
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
@@ -219,7 +227,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 ## Pendências
 
-- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembretes da agenda por WhatsApp; confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; trocar a página inicial; validar o plano `mei` com um pagamento real.
+- ⬜ **Telas novas (`/novo`) — partes que faltam** — lembrete automático da agenda por WhatsApp (o botão que abre a conversa pronta já existe); confirmar o limite do MEI para 2027; cancelar a assinatura pelo app; validar o plano `mei` com um pagamento real.
 
 - ⬜ **Downgrade automático por inadimplência** — resolvido no plano `mei` (29/12/2026, por `pago_ate`); falta nos planos antigos. Texto original: hoje o webhook do Asaas (`webhook-asaas.js`) só **sobe** o plano ao confirmar pagamento; não há mecanismo que **desça** quando o cliente para de pagar. Regra desejada: "cliente que não paga por ~1 mês volta automaticamente para Grátis, sem perder os dados lançados (poderá voltar a pagar e reencontrar tudo)". Implementação: reagir a eventos de cancelamento/atraso do Asaas (ex.: `PAYMENT_OVERDUE`, `SUBSCRIPTION_DELETED`) e setar `plano='gratis'`. Mexe em pagamento e dado de usuário — tratar como workstream próprio com autorização explícita. O teste de reversão das contas UDSHOP/CONECTADOSCPA fica para quando esse mecanismo existir (foram rebaixadas manualmente em 24/06/2026).
 - ⬜ **Etapa 2 do orçamento — versão limitada no Grátis vs completa no pago (frente estratégica, junto do redesenho de planos)** — a Etapa 1 liberou o orçamento completo e igual para todos os planos. Como isso tirou um diferencial do Enterprise, a Etapa 2 deve definir uma versão **limitada** do orçamento no Grátis (prova o conceito) e completa nos pagos (poder total) — meio-termo para manter a porta de entrada universal sem perder o orçamento como diferencial. Decisão do **limite** (quantas categorias? quantos meses? algum recurso só no pago?) ainda não tomada — não definir no impulso; tratar junto do **redesenho de planos** (fronteira grátis vs pago) e idealmente após observação de ativação ao vivo. Avaliar também se o limite de 10 lançamentos do Grátis atrita com a estratégia de ativação.

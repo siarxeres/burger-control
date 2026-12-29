@@ -22,6 +22,7 @@
     { "src": "/manifest.json", "dest": "/manifest.json" },
     { "src": "/novo.webmanifest", "dest": "/novo.webmanifest" },
     { "src": "/icons/(.*)", "dest": "/icons/$1" },
-    { "src": "/(.*)", "dest": "/index.html" }
+    { "src": "/antigo", "dest": "/index.html" },
+    { "src": "/(.*)", "dest": "/novo.html" }
   ]
 }
