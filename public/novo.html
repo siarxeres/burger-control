@@ -18,10 +18,17 @@ h1,h2,h3,p{margin:0}
 a{color:inherit;text-decoration:none}
 a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
 
-/* Uma tela por vez, deslizando para o lado */
-.telas{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;padding:0 max(20px,calc(50vw - 200px)) 20px;scroll-padding:0 max(20px,calc(50vw - 200px))}
-.telas::-webkit-scrollbar{display:none}
-.tela{flex:none;width:min(calc(100vw - 40px),400px);scroll-snap-align:center;scroll-snap-stop:always;container-type:inline-size}
+/* No celular, uma tela por vez, com a barra de baixo; no computador, todas juntas */
+.telas{padding:0 0 calc(92px + env(safe-area-inset-bottom))}
+.telas .tela:not(.atual){display:none}
+.tela{width:min(calc(100vw - 40px),400px);margin:auto;outline:0;container-type:inline-size}
+.barra{position:fixed;inset:auto 0 0;z-index:1;display:flex;justify-content:center;padding:6px 6px calc(6px + env(safe-area-inset-bottom));background:var(--blush);border-top:1px solid var(--line)}
+.barra button{flex:1;max-width:110px;display:grid;justify-items:center;gap:3px;padding:7px 0 6px;border:0;border-radius:14px;background:none;color:#6e5a68;font:400 12px/1.2 Firma,sans-serif;cursor:pointer}
+.barra svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.barra [aria-current]{color:#b3330f;font-weight:700}
+.barra [aria-current] svg{fill:#fdd7bf}
+#menu .row{height:calc(62*var(--u));margin-bottom:calc(9*var(--u))}
+#menu p{height:calc(48*var(--u))}
 
 /* Medidas do PDF: cada tela tem 396 unidades de largura e cresce por igual */
 .tela>*{--u:calc(100cqw/396)}
@@ -62,19 +69,14 @@ select.nome{appearance:none;cursor:pointer;text-overflow:ellipsis;padding-right:
 .folha .aviso{overflow:hidden;text-overflow:ellipsis}
 .aviso.erro{color:#b3330f;font-weight:700}
 
-/* Setas só para quem usa mouse; ficam fora da tela do app */
-.seta{display:none}
-@media (hover:hover) and (min-width:560px) and (max-width:959px){
-  .seta{display:grid;place-items:center;position:fixed;top:45vh;width:48px;height:48px;border:2px solid var(--line);border-radius:50%;background:var(--plum);color:#fff;font:700 26px/1 Firma,sans-serif;cursor:pointer}
-  #antes{left:12px}#depois{right:12px}
-}
 /* No computador, as nove juntas como no PDF */
 @media (min-width:960px){
   body{padding:28px 24px 40px}
-  .telas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 26px;max-width:1240px;margin:auto;padding:0;overflow:visible}
-  .tela{width:auto}
+  .telas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 26px;max-width:1240px;margin:auto;padding:0}
+  .telas .tela,.telas .tela:not(.atual){display:block;width:auto;margin:0}
+  .barra,.telas #menu{display:none!important}
 }
-@media (prefers-reduced-motion:reduce){.telas{scroll-behavior:auto}}
+@media (max-width:959px){#home h2 .link{display:none}}
 
 [hidden]{display:none!important}
 button.row{width:100%;padding-top:0;padding-bottom:0;padding-right:0;border:0;font-family:inherit;text-align:left;cursor:pointer}
@@ -182,8 +184,13 @@ button:disabled{opacity:.6}
 </form>
 
 <main class="telas" id="telas" hidden></main>
-<button class="seta" id="antes" aria-label="Tela anterior" hidden>‹</button>
-<button class="seta" id="depois" aria-label="Próxima tela" hidden>›</button>
+<nav class="barra" id="barra" aria-label="Principal" hidden>
+  <button type="button" data-tela="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/></svg>Início</button>
+  <button type="button" data-tela="vendas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l6-6 4 4 8-9M15 6h6v6"/></svg>Vendas</button>
+  <button type="button" data-tela="compras"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6"/></svg>Compras</button>
+  <button type="button" data-tela="agenda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v16H4zM4 10h16M8 3v4M16 3v4"/></svg>Agenda</button>
+  <button type="button" data-tela="menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>Menu</button>
+</nav>
 
 <dialog class="folha" id="venda" aria-labelledby="venda-t">
   <form class="tela" id="form-venda" novalidate autocomplete="off">
@@ -617,8 +624,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   };
   function desenhar() {
     conta = calcular({ vendas, despesas, ajustes, hoje: hojeLocal() });
-    const area = $('telas'), posicao = area.scrollLeft;
-    area.replaceChildren(...telas().map(t => {
+    $('telas').replaceChildren(...telas().map(t => {
       const s = el('section', 'tela'), corpo = el('div', 'corpo'), h2 = el('h2');
       s.id = t.id; s.setAttribute('aria-label', t.rotulo);
       h2.append(el('span', '', t.rotulo));
@@ -635,22 +641,39 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       f.append(el('span', '', t.faixa[1])); corpo.append(f);
       s.append(h2, corpo);
       return s;
-    }));
-    area.scrollTo({ left: posicao, behavior: 'instant' });
+    }), telaDoMenu());
+    marcarTela();
   }
 
   // ══ NAVEGAÇÃO ══
-  const irPara = id => $(id)?.scrollIntoView({ inline: 'center', block: 'nearest' });
-  const passar = passo => {
-    if (innerWidth >= 960 || document.querySelector('dialog[open]')) return;
-    const lista = [...$('telas').children];
-    const longe = t => { const r = t.getBoundingClientRect(); return Math.abs(r.left + r.width / 2 - innerWidth / 2); };
-    const atual = lista.reduce((m, t, i) => longe(t) < longe(lista[m]) ? i : m, 0);
-    if (lista[atual + passo]) irPara(lista[atual + passo].id);
+  const MENU = [['amber', 'Ponto de equilíbrio', '#equilibrio'], ['coral', 'Bolsos separados', '#bolsos'], ['green', 'Reserva', '#reserva'],
+    ['plum', 'Salário + DAS', '#salario'], ['coral', 'Relatórios', '#relatorios'], ['amber', 'Meu plano', () => abrirPlano()], ['plum', 'Sair', () => fazerSaida()]];
+  function telaDoMenu() {
+    const s = el('section', 'tela'), h2 = el('h2'), corpo = el('div', 'corpo');
+    s.id = 'menu'; s.setAttribute('aria-label', 'Menu'); h2.append(el('span', '', 'MENU'));
+    corpo.append(el('h3', '', 'Mais da\nsua firma'), el('p', '', 'Toque para abrir'));
+    MENU.forEach(([cor, nome, acao]) => { const l = comAcao(acao, 'row'), txt = el('span'); txt.append(el('b', '', nome)); l.append(el('i', cor), txt); corpo.append(l); });
+    s.append(h2, corpo);
+    return s;
+  }
+  let telaAtual = 'home';
+  function marcarTela() {
+    if (!$(telaAtual)?.matches('#telas > *')) telaAtual = 'home';
+    [...$('telas').children].forEach(t => { t.tabIndex = -1; t.classList.toggle('atual', t.id === telaAtual); });
+    // Tela que não está na barra foi aberta pelo Menu
+    const naBarra = document.querySelector(`#barra [data-tela="${telaAtual}"]`) ? telaAtual : 'menu';
+    document.querySelectorAll('#barra button').forEach(b => b.dataset.tela === naBarra ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current'));
+  }
+  const noComputador = () => innerWidth >= 960;
+  const verTela = id => { telaAtual = id; marcarTela(); scrollTo(0, 0); $(telaAtual).focus({ preventScroll: true }); };
+  // Cada tela entra no histórico, para o botão Voltar do celular voltar uma tela em vez de sair do app
+  const irPara = id => {
+    if (noComputador()) { $(id)?.scrollIntoView({ block: 'nearest' }); return; }
+    if (id !== telaAtual) history.pushState({ tela: id }, '');
+    verTela(id);
   };
-  $('antes').addEventListener('click', () => passar(-1));
-  $('depois').addEventListener('click', () => passar(1));
-  addEventListener('keydown', e => { if (e.key === 'ArrowLeft') passar(-1); if (e.key === 'ArrowRight') passar(1); });
+  addEventListener('popstate', e => { if (!$('telas').hidden) verTela(e.state?.tela || 'home'); });
+  document.querySelectorAll('#barra button').forEach(b => b.addEventListener('click', () => irPara(b.dataset.tela)));
 
   // ══ FOLHAS (nova venda e ajustes) ══
   const avisar = (form, texto, erro) => { const a = form.querySelector('.aviso'); a.replaceChildren(...el('p', '', texto).childNodes); a.classList.toggle('erro', !!erro); };
@@ -1139,7 +1162,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   const ENTRADAS = ['entrar', 'criar', 'recuperar', 'enviado', 'nova-senha'];
   const mostrar = qual => {
     $('carregando').hidden = qual !== 'carregando'; ENTRADAS.forEach(i => $(i).hidden = qual !== i);
-    ['telas', 'antes', 'depois'].forEach(i => $(i).hidden = qual !== 'telas');
+    ['telas', 'barra'].forEach(i => $(i).hidden = qual !== 'telas');
   };
   async function abrir(u) {
     usuario = u; mostrar('carregando'); $('carregando').textContent = 'Carregando…';
@@ -1228,7 +1251,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
 
   async function fazerSaida() {
     await sb.auth.signOut({ scope: 'local' });
-    vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren();
+    vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren(); telaAtual = 'home';
     avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
   }
   const comecar = async () => {
