@@ -616,6 +616,8 @@ const SUPABASE_URL = 'https://wxmkjnfiggwxefyhccqv.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4bWtqbmZpZ2d3eGVmeWhjY3F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTczMTksImV4cCI6MjA5MjEzMzMxOX0.3TWRrufebRD6ZAIVOgSoY3Uv5RiXxpOGIYchCrNVwHo';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
+// Texto que veio de usuário, nota ou banco entra na página como texto comum, nunca como código
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let currentUser = null;
 let currentProfile = null;
 let todosPlanos = [];
@@ -743,9 +745,9 @@ async function carregarDashboard(){
       <tbody>
         ${ultimos.map(u => `
           <tr>
-            <td>${u.full_name || '—'}</td>
-            <td style="color:var(--text2)">${u.email}</td>
-            <td><span class="badge-plano ${u.plano||'starter'}">${u.plano||'starter'}</span></td>
+            <td>${esc(u.full_name || '—')}</td>
+            <td style="color:var(--text2)">${esc(u.email)}</td>
+            <td><span class="badge-plano ${esc(u.plano||'starter')}">${esc(u.plano||'starter')}</span></td>
             <td style="color:var(--text2)">${new Date(u.created_at).toLocaleDateString('pt-BR')}</td>
           </tr>
         `).join('')}
@@ -765,13 +767,13 @@ async function carregarUsuarios(){
       <tbody>
         ${(users||[]).map(u => `
           <tr>
-            <td><strong>${u.full_name || '—'}</strong></td>
-            <td style="color:var(--text2)">${u.email}</td>
-            <td><span class="badge-plano ${u.plano||'starter'}">${u.plano||'starter'}</span></td>
-            <td><span class="badge-role ${isAdmin(u)?'admin':'operador'}">${u.role||'operador'}</span></td>
+            <td><strong>${esc(u.full_name || '—')}</strong></td>
+            <td style="color:var(--text2)">${esc(u.email)}</td>
+            <td><span class="badge-plano ${esc(u.plano||'starter')}">${esc(u.plano||'starter')}</span></td>
+            <td><span class="badge-role ${isAdmin(u)?'admin':'operador'}">${esc(u.role||'operador')}</span></td>
             <td style="color:var(--text2)">${new Date(u.created_at).toLocaleDateString('pt-BR')}</td>
             <td>
-              <button class="btn btn-sm btn-ghost" onclick="abrirModalUsuario('${u.id}','${u.full_name||''}','${u.email}','${u.plano||'starter'}','${u.role||'operador'}')">✏️ Editar</button>
+              <button class="btn btn-sm btn-ghost" onclick="abrirModalUsuario(${[u.id, u.full_name||'', u.email, u.plano||'starter', u.role||'operador'].map(v => esc(JSON.stringify(v))).join(',')})">✏️ Editar</button>
             </td>
           </tr>
         `).join('')}
@@ -786,7 +788,7 @@ function abrirModalUsuario(id, nome, email, plano, role){
   document.getElementById('usuario-email').value = email;
   document.getElementById('usuario-role').value = role;
   const sel = document.getElementById('usuario-plano');
-  sel.innerHTML = todosPlanos.map(p => `<option value="${p.id}" ${p.id===plano?'selected':''}>${p.nome}</option>`).join('');
+  sel.innerHTML = todosPlanos.map(p => `<option value="${esc(p.id)}" ${p.id===plano?'selected':''}>${esc(p.nome)}</option>`).join('');
   document.getElementById('modal-usuario').classList.add('show');
 }
 
@@ -806,7 +808,7 @@ async function carregarPlanos(){
   todosPlanos = data || [];
   document.getElementById('planos-list').innerHTML = (todosPlanos).map(p => `
     <div class="plano-card">
-      <div class="plano-nome">${p.nome}</div>
+      <div class="plano-nome">${esc(p.nome)}</div>
       <div class="plano-preco">R$ ${(p.preco_mensal||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}<small style="font-size:13px;color:var(--text2)">/mês</small></div>
       <div class="plano-feat">📦 Lançamentos: ${p.max_lancamentos===-1?'Ilimitado':p.max_lancamentos}</div>
       <div class="plano-feat">🤖 Scans IA: ${p.max_scans_ia===-1?'Ilimitado':p.max_scans_ia}</div>
@@ -922,12 +924,12 @@ async function carregarCentros(){
           <tr>
             <td style="font-weight:600">
               <span style="display:inline-flex;align-items:center;gap:8px">
-                <span style="width:10px;height:10px;border-radius:50%;background:${c.cor||'#6c63ff'};flex-shrink:0"></span>
-                ${c.icone||''} ${c.nome}
+                <span style="width:10px;height:10px;border-radius:50%;background:${esc(c.cor||'#6c63ff')};flex-shrink:0"></span>
+                ${esc(c.icone||'')} ${esc(c.nome)}
               </span>
             </td>
-            <td><input type="color" value="${c.cor||'#6c63ff'}" style="width:36px;height:28px;border:none;cursor:pointer;border-radius:4px;background:transparent" onchange="atualizarCCAdmin(${c.id},'cor',this.value)"></td>
-            <td><input type="text" value="${c.icone||'📦'}" style="width:50px;text-align:center;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:16px" onchange="atualizarCCAdmin(${c.id},'icone',this.value)"></td>
+            <td><input type="color" value="${esc(c.cor||'#6c63ff')}" style="width:36px;height:28px;border:none;cursor:pointer;border-radius:4px;background:transparent" onchange="atualizarCCAdmin(${c.id},'cor',this.value)"></td>
+            <td><input type="text" value="${esc(c.icone||'📦')}" style="width:50px;text-align:center;padding:4px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text);font-size:16px" onchange="atualizarCCAdmin(${c.id},'icone',this.value)"></td>
             <td>
               <select style="padding:5px 8px;font-size:12px;background:var(--bg);border:1px solid var(--border);border-radius:8px;color:var(--text)" onchange="atualizarCCAdmin(${c.id},'plano_minimo',this.value)">
                 <option value="gratis" ${(c.plano_minimo||'gratis')==='gratis'?'selected':''}>🆓 Grátis</option>
@@ -940,7 +942,7 @@ async function carregarCentros(){
             <td><span style="font-size:12px;font-weight:700;color:${c.ativo?'var(--green)':'var(--red)'}">${c.ativo?'Ativo':'Inativo'}</span></td>
             <td style="display:flex;gap:6px">
               <button class="btn btn-sm btn-ghost" onclick="atualizarCCAdmin(${c.id},'ativo',${!c.ativo})">${c.ativo?'Desativar':'Ativar'}</button>
-              <button class="btn btn-sm btn-danger" onclick="deletarCC(${c.id},'${c.nome}')">🗑️</button>
+              <button class="btn btn-sm btn-danger" onclick="deletarCC(${c.id},${esc(JSON.stringify(c.nome))})">🗑️</button>
             </td>
           </tr>`).join('')}
       </tbody>
