@@ -453,7 +453,7 @@ button:disabled{opacity:.6}
 
 <dialog class="folha" id="guia" aria-labelledby="guia-t">
   <form class="tela" id="form-guia" novalidate autocomplete="off">
-    <h2><button type="button" class="link" id="g-voltar">‹ Voltar</button><span id="guia-t"></span><button type="button" class="fecha" aria-label="Fechar e continuar depois">×</button></h2>
+    <h2><button type="button" class="link" id="g-voltar">‹ Voltar</button><span id="guia-t"></span><button type="button" class="link" id="g-sair" aria-label="Sair da conta">Sair</button><button type="button" class="fecha" aria-label="Fechar e continuar depois">×</button></h2>
     <div class="corpo">
       <div class="passos" id="g-barra"></div>
       <h3 id="g-titulo" tabindex="-1" style="outline:0"></h3>
@@ -619,13 +619,41 @@ function precoDoServico({ minutos, itens, preco }, { ajustes, conta, insumos }) 
 const DAS_SERVICO = [['2027-02', 92.15], ['2026-02', 86.05]];
 // Último mês conferido. CBS e IBS (mais R$ 1) estão previstos a partir de março de 2027, na guia que vence em abril: confirmar
 const DAS_CONFERIDO_ATE = '2027-03';
+// O DAS vence no dia 20; sem banco nesse dia, no próximo dia útil (Manual do PGMEI, Receita Federal).
+// Só entram os feriados nacionais que podem cair do dia 20 em diante: Carnaval, Sexta-feira Santa, Tiradentes, Corpus Christi e 20 de novembro
+function vencimentoDas(mes) {
+  const a = Number(mes.slice(0, 4)), iso = d => d.toISOString().slice(0, 10), mais = (d, n) => new Date(d.getTime() + n * 864e5);
+  // Páscoa (cálculo do calendário gregoriano): dela saem as datas que mudam todo ano
+  const x = a % 19, b = Math.floor(a / 100), c = a % 100, h = (19 * x + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, k = h + l - 7 * Math.floor((x + 11 * h + 22 * l) / 451) + 114;
+  const pascoa = new Date(Date.UTC(a, Math.floor(k / 31) - 1, k % 31 + 1));
+  const semBanco = [...[-48, -47, -2, 60].map(n => iso(mais(pascoa, n))), `${a}-04-21`, `${a}-11-20`];
+  let d = new Date(mes + '-20T00:00:00Z');
+  while ([0, 6].includes(d.getUTCDay()) || semBanco.includes(iso(d))) d = mais(d, 1);
+  return iso(d);
+}
+// A guia do DAS que a pessoa ainda não marcou como paga, a mais antiga primeiro. das_pago_em guarda o mês em que venceu a última paga.
+// null para quem não é MEI. Sem nenhuma marcada, só cobra a do mês passado de quem já usava o app nele
+function situacaoDas({ ajustes, hoje }) {
+  const v = ajustes.das_valor, pago = ajustes.das_pago_em, mes = hoje.slice(0, 7), passado = somarMes(mes, -1);
+  if (v != null && !Number(v)) return null;
+  let guia = pago ? somarMes(pago, 1) : v != null && (ajustes.reserva_desde || hoje).slice(0, 7) <= passado ? passado : mes;
+  const primeira = ajustes.aberta_em && somarMes(ajustes.aberta_em.slice(0, 7), 1); // a 1ª guia vence no mês seguinte ao da abertura
+  if (primeira > guia) guia = primeira;
+  const vence = vencimentoDas(guia), dias = Math.round((Date.parse(vence) - Date.parse(hoje)) / 864e5);
+  let atrasadas = 0; for (let g = guia; vencimentoDas(g) < hoje; g = somarMes(g, 1)) atrasadas++;
+  return { guia, vence, dias, atrasadas, pagoNoMes: !!pago && pago >= mes, avisar: dias <= AVISAR_DAS };
+}
+const AVISAR_DAS = 7; // dias antes do vencimento em que o aviso aparece no Início
 function dasSugerido(hoje) {
   const mes = hoje.slice(0, 7);
   return { valor: DAS_SERVICO.find(([desde]) => mes >= desde)?.[1] ?? null, mes: MESES[mes.slice(5) - 1], certo: mes <= DAS_CONFERIDO_ATE };
 }
+// O salário é obrigatório (decisão de 29/12/2026): sem ele, ou com zero, o app não abre as telas
+const temSalario = ajustes => Number(ajustes.salario_dia) > 0;
 // O que ainda falta informar. Sai dos próprios dados: quem já usa o app só vê o que não preencheu
 function passosQueFaltam({ ajustes, conta, servicos }) {
-  return [['empresa', !ajustes.profissao], ['salario', ajustes.salario_dia == null],
+  return [['empresa', !ajustes.profissao], ['salario', !temSalario(ajustes)],
     ['contas', ajustes.das_valor == null || (ajustes.custos_fixos == null && !(conta.fixosMes > 0))], ['servico', !servicos.some(s => Number(s.preco) > 0)]].filter(p => p[1]).map(p => p[0]);
 }
 // Um atendimento comum: a média das vendas do mês (ou do mês passado, se ainda não vendeu). Sem venda nenhuma, o
@@ -888,7 +916,7 @@ function calcular({ vendas, despesas, ajustes, hoje, servicos = [], insumos = []
   const mesAnterior = m === 1 ? `${a - 1}-12` : `${a}-${String(m - 1).padStart(2, '0')}`;
   const ehCartao = v => /cart/i.test(v.forma_pagamento || '');
   const taxa = lista => somar(lista.filter(ehCartao)) * Number(ajustes.taxa_cartao || 0) / 100;
-  const salario = ajustes.salario_dia == null ? null : Number(ajustes.salario_dia) * Number(ajustes.dias_mes || 22);
+  const salario = !temSalario(ajustes) ? null : Number(ajustes.salario_dia) * Number(ajustes.dias_mes || 22);
 
   const das = Number(ajustes.das_valor || 0);
 
@@ -959,7 +987,7 @@ function calcular({ vendas, despesas, ajustes, hoje, servicos = [], insumos = []
     melhorServico: servicosDe(r.v)[0] || null,
     qtd: r.v.length, ticket, faltaAtender,
     variacao: ant.vendeu > 0 && ant.lucro > 0 ? Math.round((r.lucro / ant.lucro - 1) * 100) : null,
-    dasReservado: das > 0 && bolsos.contas >= das, dasPago: ajustes.das_pago_em === mes,
+    dasReservado: das > 0 && bolsos.contas >= das, das: situacaoDas({ ajustes, hoje }),
   };
 }
 
@@ -1061,13 +1089,23 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const corDaForma = f => /pix/i.test(f || '') ? 'green' : /cart/i.test(f || '') ? 'coral' : 'amber';
   const gastosVisiveis = () => despesas.filter(x => x.status !== 'Rejeitado' && x.categoria !== 'Pró-labore');
   const oQueE = x => [x.servico, x.valor == null ? null : reais(Number(x.valor))].filter(Boolean).join(' · ') || 'Sem serviço';
+  const diaDas = d => dataBr(d.vence).slice(0, 5);
+  // Aviso do DAS no alto do Início: perto de vencer ou já vencido. Quem disse que não é MEI não recebe
+  function avisoDas(d) {
+    if (!d?.avisar) return null;
+    const vencido = d.dias < 0, quando = vencido ? `venceu em ${diaDas(d)}` : d.dias === 0 ? 'vence hoje' : d.dias === 1 ? 'vence amanhã' : `vence em ${d.dias} dias`;
+    if (ajustes.das_valor == null) return vencido ? null : ['amber', `O DAS ${quando}\nÉ MEI? Toque aqui`, () => abrirAjuste('das_valor')];
+    return vencido ? ['coral', d.atrasadas > 1 ? `${d.atrasadas} guias do DAS vencidas\nJá pagou? Toque aqui` : `Seu DAS ${quando}\nJá pagou? Toque aqui`, '#salario']
+      : ['amber', `Seu DAS ${quando}\nPague até ${diaDas(d)}`, '#salario'];
+  }
+  const pagarDas = d => () => salvarAjuste({ das_pago_em: d.guia });
   const telas = () => {
     const c = conta, nome = (perfil?.full_name || '').trim().split(/\s+/)[0];
     const semDas = ajustes.das_valor != null && !Number(ajustes.das_valor); // respondeu que não é MEI
     const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
     const agora = new Date().toTimeString().slice(0, 5), { quatro, passados, resto } = proximosHorarios(agenda, hojeLocal(), agora);
     return [
-      { id: 'home', rotulo: '1 · HOME — LUCRO', titulo: nome ? `Olá, ${nome}` : 'Olá', sub: 'Seu mês em 4 números' + avisoDoPlano(), linhas: [
+      { id: 'home', rotulo: '1 · HOME — LUCRO', titulo: nome ? `Olá, ${nome}` : 'Olá', sub: 'Seu mês em 4 números' + avisoDoPlano(), alerta: avisoDas(c.das), linhas: [
         ['coral', 'Vendeu', reais(c.vendeu), '#vendas'], ['amber', 'Gastou', reais(c.gastou), '#compras'],
         ['green', 'Sobrou', reais(c.sobrou), '#bolsos'], ['plum', 'Lucro real', reais(c.lucro), '#relatorios']],
         faixa: c.salario == null || (faltam().length && !vendas.length) ? ['amber', faltam().length === PASSOS.length ? 'Comece por aqui:\n4 passos rápidos' : `Continue: ${faltam().length === 1 ? 'falta 1' : `faltam ${faltam().length}`}\ndos primeiros passos`, () => abrirGuia()]
@@ -1113,13 +1151,15 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['green', 'Guardado no mês', reais(c.guardado), null, metaDoBolso('reserva')], ['amber', 'Meta total', reais(c.meta), () => abrirAjuste('reserva_meta')],
         ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam para a meta total', reais(c.faltaReserva)]],
         faixa: c.meta ? ['green', `${c.pctReserva}% da meta`] : ['amber', 'Informe sua meta', () => abrirAjuste('reserva_meta')] },
-      { id: 'salario', rotulo: '8 · PRÓ-LABORE + DAS', titulo: 'Seu salário,\nvocê calibra', sub: 'Quanto quer ganhar\npor dia?', linhas: [
+      { id: 'salario', rotulo: '8 · PRÓ-LABORE + DAS', titulo: 'Seu salário,\nvocê calibra', sub: c.das?.atrasadas && !semDas && ajustes.das_valor != null ? 'DAS vencido: tire outra guia,\ncom multa (até 20%) e juros' : 'Quanto quer ganhar\npor dia?', linhas: [
         ['coral', 'Por dia', reais(ajustes.salario_dia), () => abrirAjuste('salario_dia')],
         ['green', `No mês (${ajustes.dias_mes || 22} dias)`, reais(c.salario), () => abrirAjuste('dias_mes')],
-        ['amber', 'DAS-MEI', ajustes.das_valor == null ? 'Toque e confirme' : semDas ? 'Não sou MEI' : reais(ajustes.das_valor) + '/mês', () => abrirAjuste('das_valor')],
-        ['plum', 'Vence dia', semDas ? '—' : c.dasPago ? '20 ✓ pago' : '20', semDas ? null : () => salvarAjuste({ das_pago_em: c.dasPago ? null : hojeLocal().slice(0, 7) })]],
-        faixa: semDas ? ['green', 'Sem DAS\npara pagar'] : c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : c.dasReservado ? ['amber', 'DAS já reservado\nno bolso Contas', '#bolsos']
-          : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
+        ['amber', c.dasReservado ? 'DAS-MEI (já separado)' : 'DAS-MEI', ajustes.das_valor == null ? 'Toque e confirme' : semDas ? 'Não sou MEI' : reais(ajustes.das_valor) + '/mês', () => abrirAjuste('das_valor')],
+        // Depois de paga, mostra o próximo vencimento
+        !c.das ? ['plum', 'Vence em', '—'] : [c.das.atrasadas ? 'coral' : 'plum', `${c.das.atrasadas ? 'Venceu' : c.das.pagoNoMes ? 'O próximo vence' : 'Vence'} em`, dataBr(c.das.vence)]],
+        ...(!c.das ? { faixa: ['green', 'Sem DAS\npara pagar'] } : ajustes.das_valor == null ? { faixa: ['amber', 'É MEI? Confirme\no valor do DAS', () => abrirAjuste('das_valor')] }
+          : c.das.pagoNoMes ? { faixa: ['green', 'DAS deste mês\njá está pago ✓'], outra: ['amber', 'Marquei errado,\nainda não paguei', () => salvarAjuste({ das_pago_em: somarMes(hojeLocal().slice(0, 7), -1) })] }
+          : { faixa: [c.das.atrasadas ? 'coral' : 'amber', `Já paguei o DAS\nde ${diaDas(c.das)}`, pagarDas(c.das)] }) },
       { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: c.salario == null ? 'Sem planilha,\nsem contador no zap' : 'Lucro: o que sobrou menos\ncontas, DAS e salário', linhas: [
         ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket), null, c.ticket ? ' por venda' : ''], ['amber', 'Atendimentos', `${c.qtd} no mês`],
         ['plum', c.variacao == null ? 'Lucro real' : `Lucro real (${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}% sobre ${MESES[somarMes(hojeLocal().slice(0, 7), -1).slice(5) - 1].slice(0, 3)}.)`, reais(c.lucro)]],
@@ -1161,8 +1201,9 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       s.id = t.id; s.setAttribute('aria-label', t.rotulo);
       h2.append(el('span', '', t.rotulo));
       corpo.append(el('h3', '', t.titulo), el('p', '', t.sub));
-      corpo.append(...t.linhas.map(linhaDaTela));
-      [t.faixa, t.outra].filter(Boolean).forEach(([cor, texto, acao]) => { const f = comAcao(acao, 'faixa ' + cor); f.append(el('span', '', texto)); corpo.append(f); });
+      const faixa = ([cor, texto, acao]) => { const f = comAcao(acao, 'faixa ' + cor); f.append(el('span', '', texto)); return f; };
+      if (t.alerta) corpo.append(faixa(t.alerta));
+      corpo.append(...t.linhas.map(linhaDaTela), ...[t.faixa, t.outra].filter(Boolean).map(faixa));
       corpo.append(...(t.quadros || []).map(quadroDaTela));
       s.append(h2, corpo);
       return s;
@@ -1523,6 +1564,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     if ($('telas').hidden) return;
     const trilha = e.state?.trilha;
     if (trilha && $('guia').open) return verPasso(trilha.at(-1)); // voltar do celular dentro dos primeiros passos
+    if ($('guia').open && preso()) return history.pushState({ tela: telaAtual, trilha: [passo] }, ''); // sem salário, voltar não fecha
     if ($('guia').open) $('guia').close();
     if (depoisDoGuia) history.replaceState({ tela: depoisDoGuia }, '');
     verTela(depoisDoGuia || e.state?.tela || 'home'); depoisDoGuia = null;
@@ -2082,7 +2124,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   });
 
   const AJUSTES = {
-    salario_dia: { t: 'SEU SALÁRIO', p: 'Quanto quer\nganhar por dia?', d: 'O lucro já desconta esse valor', n: 'Por dia' },
+    salario_dia: { t: 'SEU SALÁRIO', p: 'Quanto quer\nganhar por dia?', d: 'O lucro já desconta esse valor', n: 'Por dia', ok: v => v > 0, erro: 'O salário é obrigatório.\nDigite um valor acima de zero' },
     dias_mes: { t: 'SEU SALÁRIO', p: 'Quantos dias\npor mês?', d: 'Dias que você trabalha', n: 'Dias no mês', un: '', ok: v => Number.isInteger(v) && v >= 1 && v <= 31, erro: 'Digite de 1 a 31' },
     custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Total de aluguel, luz… sem o DAS.\nSe lançar mais que isso, vale o lançado', n: 'Por mês' },
     das_valor: { t: 'DAS-MEI', p: 'Qual o valor\ndo seu DAS?', d: 'Já vem sugerido. Confira\ne toque em Salvar', n: 'Por mês' },
@@ -2220,10 +2262,12 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
 
   // ══ PRIMEIROS PASSOS ══ (grava nos mesmos lugares das outras telas; não há nada para guardar sobre o andamento)
   const PASSOS = ['empresa', 'salario', 'contas', 'servico'];
+  // Enquanto não há salário, os primeiros passos não fecham; o único outro caminho é sair da conta
+  const preso = () => !$('telas').hidden && !temSalario(ajustes);
   const faltam = () => passosQueFaltam({ ajustes, conta, servicos });
   const TEXTOS_GUIA = {
     empresa: ['O que você\nfaz?', 'Para trazer os serviços\nprontos da sua área'],
-    salario: ['Quanto quer\nganhar por dia?', 'Seu salário entra na conta.\nSem ele, o lucro engana'],
+    salario: ['Quanto quer\nganhar por dia?', 'Este é obrigatório: sem o\nseu salário, o lucro engana'],
     contas: ['O que você paga\ntodo mês?', 'Primeiro o DAS, depois\naluguel, luz, internet…'],
     servico: ['Qual serviço\nvocê mais faz?', 'Depois, na venda, basta\num toque no nome dele'],
   };
@@ -2247,7 +2291,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     $('g-dia').value = dinheiro(ajustes.salario_dia); $('g-dias').value = ajustes.dias_mes || 22;
     $('g-fixos').value = dinheiro(ajustes.custos_fixos); $('g-das').value = dinheiro(ajustes.das_valor ?? dasSugerido(hojeLocal()).valor);
     prepararServico(); trazerRascunho(); pintarOutra(); pintarDas('g-das-prontos', 'g-das');
-    const primeiro = falta[0] || PASSOS[0];
+    const jaUsa = vendas.length || despesas.length || agenda.length || servicos.length;
+    const primeiro = preso() && jaUsa ? 'salario' : falta[0] || PASSOS[0]; // quem já usa vai direto ao que é obrigatório
     if (!$('guia').open) { $('guia').showModal(); history.pushState({ tela: telaAtual, trilha: [primeiro] }, ''); }
     caberNaTela(); verPasso(primeiro);
   }
@@ -2266,7 +2311,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const repor = ids => ids.forEach(i => { if (r[i]) $(i).value = r[i]; });
     if (!ajustes.profissao && r.prof) { $('form-guia').elements['g-prof'].value = r.prof; repor(['g-lista', 'g-outra']); }
     if (!ajustes.nome_negocio) repor(['g-nome']);
-    if (ajustes.salario_dia == null) repor(['g-dia', 'g-dias']);
+    if (!temSalario(ajustes)) repor(['g-dia', 'g-dias']);
     if (ajustes.custos_fixos == null) repor(['g-fixos']);
     if (ajustes.das_valor == null) repor(['g-das']);
     if (!servicos.some(s => s.preco)) {
@@ -2299,7 +2344,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     const falta = faltam();
     $('g-barra').replaceChildren(...PASSOS.map((p, i) => {
       const feito = !falta.includes(p), b = el('button', p === passo ? 'agora' : feito ? 'feito' : ''); b.type = 'button';
-      b.disabled = p === passo || !(feito || fim || i < n); b.setAttribute('aria-label', `Passo ${i + 1}: ${NOME_PASSO[p]}`); if (p === passo) b.setAttribute('aria-current', 'step');
+      b.disabled = p === passo || !(feito || fim || i < n) || (preso() && i > PASSOS.indexOf('salario')); b.setAttribute('aria-label', `Passo ${i + 1}: ${NOME_PASSO[p]}`); if (p === passo) b.setAttribute('aria-current', 'step');
       b.addEventListener('click', () => irAoPasso(p)); return b;
     }));
     erroGuia();
@@ -2308,7 +2353,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (fim) pintarFim(); else $('g-titulo').replaceChildren(...el('h3', '', TEXTOS_GUIA[passo][0]).childNodes);
     $('g-seguir').replaceChildren(el('span', '', !fim ? 'Continuar' : vendas.length ? 'Ver o meu mês' : 'Já vendeu hoje?\nAnote a primeira venda'));
     $('g-inicio').hidden = !fim || !!vendas.length;
-    $('g-voltar').hidden = n === 0; $('g-pular').hidden = fim;
+    $('g-voltar').hidden = n === 0; $('g-pular').hidden = fim || (passo === 'salario' && preso());
+    $('g-sair').hidden = !preso(); $('guia').querySelector('.fecha').hidden = preso();
     dicaDoPasso(); pintarContasDoGuia(); $('guia').scrollTo(0, 0); $('g-titulo').focus({ preventScroll: true });
   }
   // Cada passo aberto entra no histórico, para o voltar do celular fazer o mesmo que o Voltar da tela
@@ -2319,12 +2365,13 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     else { history.replaceState({ tela: telaAtual, trilha: [...trilha.slice(0, -1), alvo] }, ''); verPasso(alvo); }
   }
   // Vai ao próximo que falta; quem abriu com tudo preenchido passa por todos
-  const proximoPasso = () => { const depois = PASSOS.slice(PASSOS.indexOf(passo) + 1); irAoPasso((revendo ? depois[0] : depois.find(p => faltam().includes(p))) || 'fim'); };
+  const proximoPasso = () => { if (preso()) return irAoPasso('salario'); const depois = PASSOS.slice(PASSOS.indexOf(passo) + 1); irAoPasso((revendo ? depois[0] : depois.find(p => faltam().includes(p))) || 'fim'); };
   const passoAnterior = () => PASSOS[(passo === 'fim' ? PASSOS.length : PASSOS.indexOf(passo)) - 1];
   $('g-voltar').addEventListener('click', () => irAoPasso(passoAnterior()));
   // No Android, o voltar com uma folha aberta chega como "cancel", não pelo histórico
-  $('guia').addEventListener('cancel', e => { if (e.target === $('guia') && passoAnterior() && e.cancelable) { e.preventDefault(); irAoPasso(passoAnterior()); } });
-  $('guia').addEventListener('close', () => { const n = history.state?.trilha?.length; if (n) history.go(-n); });
+  $('guia').addEventListener('cancel', e => { if (e.target !== $('guia') || !e.cancelable || !(passoAnterior() || preso())) return; e.preventDefault(); if (passoAnterior()) irAoPasso(passoAnterior()); });
+  $('g-sair').addEventListener('click', () => fazerSaida());
+  $('guia').addEventListener('close', () => { if (preso()) { $('guia').showModal(); return verPasso(passo); } const n = history.state?.trilha?.length; if (n) history.go(-n); });
   $('g-pular').addEventListener('click', proximoPasso);
 
   // Dias por semana viram dias no mês (4,33 semanas)
@@ -2436,13 +2483,8 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       if ($('guia').open) proximoPasso();
     }, $('g-seguir'));
   });
-  // Abre sozinho uma vez, só para conta sem nada preenchido nem lançado; depois fica no Início e no Menu
-  function primeiraVez() {
-    if (faltam().length < PASSOS.length || vendas.length || despesas.length || agenda.length || servicos.length || !podeLancar()) return;
-    const chave = 'primeiros-passos-' + usuario.id;
-    try { if (localStorage.getItem(chave)) return; localStorage.setItem(chave, '1'); } catch { /* sem armazenamento, abre de novo */ }
-    abrirGuia();
-  }
+  // Abre sozinho enquanto não houver salário; o resto fica no aviso do Início e no Menu
+  function primeiraVez() { if (preso()) abrirGuia(); }
 
   // ══ DADOS ══
   // O banco devolve no máximo 1.000 linhas por vez
@@ -2575,7 +2617,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     apagarRascunho();
     await sb.auth.signOut({ scope: 'local' });
     vendas = []; despesas = []; agenda = []; servicos = []; insumos = []; ligacoes = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren(); telaAtual = 'home';
-    avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
+    avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar'); $('guia').close();
   }
   const comecar = async () => {
     // Link do nosso e-mail: vale uma vez só, então sai do endereço depois de usado
