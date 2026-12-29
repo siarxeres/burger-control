@@ -85,3 +85,44 @@ export async function enviarEmailConfirmacaoPagamento(email, planoId) {
     return { ok: false };
   }
 }
+
+const TEXTOS_ACESSO = {
+  criar: {
+    assunto: 'Confirme seu e-mail no Minha Firma', titulo: 'Falta só confirmar',
+    texto: 'Toque no botão para confirmar seu e-mail e entrar no Minha Firma.', botao: 'Confirmar e entrar',
+    rodape: 'Se você não criou esta conta, ignore este e-mail.',
+  },
+  recuperar: {
+    assunto: 'Escolha uma senha nova no Minha Firma', titulo: 'Vamos trocar sua senha',
+    texto: 'Toque no botão para escolher uma senha nova.', botao: 'Escolher senha nova',
+    rodape: 'Se você não pediu isso, ignore este e-mail. Sua senha continua a mesma.',
+  },
+};
+
+// E-mail de confirmar conta ou trocar senha. Dá erro se não conseguir enviar
+export async function enviarEmailDeAcesso(email, tipo, link) {
+  const t = TEXTOS_ACESSO[tipo];
+  const href = link.replace(/&/g, '&amp;');
+  const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#fff0e7;font-family:'Helvetica Neue',Arial,sans-serif">
+  <table width="100%" cellpadding="0" cellspacing="0" style="padding:32px 16px"><tr><td align="center">
+    <table width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border-radius:20px;overflow:hidden">
+      <tr><td style="background:#340f2e;padding:22px 28px;color:#ffffff;font-size:20px;font-weight:700">Minha Firma<br><span style="font-size:13px;font-weight:400;color:#fdd7bf">Inteligência para o seu negócio</span></td></tr>
+      <tr><td style="padding:30px 28px">
+        <h1 style="margin:0 0 12px;font-size:24px;color:#340f2e">${t.titulo}</h1>
+        <p style="margin:0 0 24px;font-size:16px;line-height:1.5;color:#4a3a45">${t.texto}</p>
+        <a href="${href}" style="display:block;padding:18px;border-radius:16px;background:#e5572f;color:#ffffff;font-size:17px;font-weight:700;text-align:center;text-decoration:none">${t.botao}</a>
+        <p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#6e5a68">O link vale por pouco tempo e só funciona uma vez. ${t.rodape}</p>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body>
+</html>`;
+  const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+    from: 'Minha Firma <nao-responda@minhafirma.app>', to: email, subject: t.assunto, html,
+    text: `${t.titulo}\n\n${t.texto}\n${link}\n\n${t.rodape}`,
+  });
+  if (error) throw new Error(`Resend: ${error.name} ${error.message}`);
+}
