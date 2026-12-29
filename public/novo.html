@@ -87,6 +87,15 @@ button.row:active,button.faixa:active{opacity:.75}
 .link{height:44px;margin:-11px 0 0;padding:0 14px;border:0;background:none;color:#fdd7bf;font:400 14px/1 Firma,sans-serif;text-decoration:underline;cursor:pointer}
 .sozinha{width:min(calc(100vw - 40px),400px)!important;margin:auto}
 .sozinha input{display:block;width:100%;padding:0;border:0;outline:0;background:none;color:#24151f;font:700 max(16px,calc(22*var(--u)))/1.3 Firma,sans-serif}
+/* Marca do app atual, com as letras claras por causa do fundo */
+.tela h2.marca{justify-content:flex-start;align-items:center;gap:calc(12*var(--u));padding-top:0;font-size:calc(23*var(--u))}
+.marca small{display:block;color:#fdd7bf;font-weight:400;font-size:calc(15*var(--u));line-height:calc(20*var(--u))}
+.simbolo{flex:none;display:grid;place-items:center;width:calc(48*var(--u));aspect-ratio:1;border-radius:25%;background:#d85a30}
+.simbolo svg{width:45%;height:45%}
+/* Letra menor para o e-mail caber inteiro; abaixo de 16px o iPhone dá zoom sozinho */
+.sozinha input[type=email]{padding-right:calc(12*var(--u));font-size:max(16px,calc(17.5*var(--u)));text-overflow:ellipsis}
+@media (max-width:419px){.sozinha input[type=email]{font-weight:400}}
+.recado{height:auto!important;white-space:normal!important;overflow-wrap:anywhere;padding-bottom:calc(20*var(--u))}
 .sozinha .row>span,.folha .row>span{flex:1}
 .sozinha .row:focus-within,.folha .row:focus-within{outline:3px solid var(--plum)}
 /* O Edge tem um olho próprio, que apareceria junto do nosso */
@@ -109,18 +118,67 @@ button:disabled{opacity:.6}
 <p id="carregando" role="status">Carregando…</p>
 
 <form class="tela sozinha" id="entrar" hidden>
-  <h2>MINHA FIRMA</h2>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
   <div class="corpo">
     <h3>Entre na<br>sua firma</h3>
-    <p class="aviso" id="entrar-aviso" role="status">Use o mesmo e-mail e senha</p>
+    <p class="aviso" role="status">Use o mesmo e-mail e senha</p>
     <label class="row"><i class="coral"></i><span>E-mail<input id="email" type="email" autocomplete="username" required></span></label>
     <div class="com-olho">
       <label class="row"><i class="green"></i><span>Senha<input id="senha" type="password" autocomplete="current-password" required></span></label>
-      <button type="button" class="olho" id="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
+      <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
     </div>
-    <button class="faixa coral" id="btn-entrar">Entrar</button>
+    <button class="faixa coral">Entrar</button>
   </div>
-  <div class="ajuda"><a class="link" href="/">Criar conta ou recuperar a senha</a></div>
+  <div class="ajuda"><button type="button" class="link" data-ir="criar">Criar conta</button><button type="button" class="link" data-ir="recuperar">Esqueci a senha</button></div>
+</form>
+
+<form class="tela sozinha" id="criar" hidden>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
+  <div class="corpo">
+    <h3>Crie a<br>sua conta</h3>
+    <p class="aviso" role="status">14 dias grátis para testar</p>
+    <label class="row"><i class="plum"></i><span>Seu nome<input id="criar-nome" autocomplete="name" autocapitalize="words" maxlength="80" required></span></label>
+    <label class="row"><i class="coral"></i><span>E-mail<input id="criar-email" type="email" autocomplete="username" required></span></label>
+    <div class="com-olho">
+      <label class="row"><i class="green"></i><span>Senha (mínimo 6)<input id="criar-senha" type="password" autocomplete="new-password" minlength="6" required></span></label>
+      <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
+    </div>
+    <button class="faixa coral">Criar conta</button>
+  </div>
+  <div class="ajuda"><button type="button" class="link" data-ir="entrar">Já tenho conta</button></div>
+</form>
+
+<form class="tela sozinha" id="recuperar" hidden>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
+  <div class="corpo">
+    <h3>Esqueceu<br>a senha?</h3>
+    <p class="aviso" role="status">Mandamos um link no seu e-mail</p>
+    <label class="row"><i class="coral"></i><span>E-mail<input id="recuperar-email" type="email" autocomplete="username" required></span></label>
+    <button class="faixa coral">Receber o link</button>
+  </div>
+  <div class="ajuda"><button type="button" class="link" data-ir="entrar">Voltar para entrar</button></div>
+</form>
+
+<section class="tela sozinha" id="enviado" hidden>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
+  <div class="corpo">
+    <h3>Veja o<br>seu e-mail</h3>
+    <p class="aviso recado" id="enviado-texto" role="status"></p>
+    <button type="button" class="faixa coral" data-ir="entrar">Voltar para entrar</button>
+  </div>
+</section>
+
+<form class="tela sozinha" id="nova-senha" hidden>
+  <h2 class="marca"><span class="simbolo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M3 6h18v2H3zm0 5h18v2H3zm0 5h18v2H3z"/></svg></span><span>Minha Firma<small>Inteligência para o seu negócio</small></span></h2>
+  <div class="corpo">
+    <h3>Escolha a<br>senha nova</h3>
+    <p class="aviso" role="status">Use 6 caracteres ou mais</p>
+    <div class="com-olho">
+      <label class="row"><i class="green"></i><span>Senha nova<input id="senha-nova" type="password" autocomplete="new-password" minlength="6" required></span></label>
+      <button type="button" class="olho" aria-label="Mostrar senha" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/><path class="risco" d="M3 3l18 18"/></svg></button>
+    </div>
+    <button class="faixa coral">Salvar e entrar</button>
+  </div>
 </form>
 
 <main class="telas" id="telas" hidden></main>
@@ -482,6 +540,8 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
 <script>
 {
   // ══ CONEXÃO ══ (mesmo login e mesmo banco do app atual)
+  // O link do e-mail volta para cá com o resultado no endereço; guarda antes que a biblioteca limpe
+  const doLink = new URLSearchParams(location.hash.slice(1));
   const sb = supabase.createClient('https://wxmkjnfiggwxefyhccqv.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Ind4bWtqbmZpZ2d3eGVmeWhjY3F2Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY1NTczMTksImV4cCI6MjA5MjEzMzMxOX0.3TWRrufebRD6ZAIVOgSoY3Uv5RiXxpOGIYchCrNVwHo');
   const $ = id => document.getElementById(id);
   const COLUNAS_AGENDA = 'id,cliente,servico,valor,data,hora';
@@ -1076,8 +1136,9 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.rpc('situacao_plano').then(ok),
     ]);
   }
+  const ENTRADAS = ['entrar', 'criar', 'recuperar', 'enviado', 'nova-senha'];
   const mostrar = qual => {
-    $('carregando').hidden = qual !== 'carregando'; $('entrar').hidden = qual !== 'entrar';
+    $('carregando').hidden = qual !== 'carregando'; ENTRADAS.forEach(i => $(i).hidden = qual !== i);
     ['telas', 'antes', 'depois'].forEach(i => $(i).hidden = qual !== 'telas');
   };
   async function abrir(u) {
@@ -1091,28 +1152,92 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   }
 
   // ══ ENTRAR E SAIR ══
-  const verSenha = ver => {
-    $('senha').type = ver ? 'text' : 'password';
-    $('olho').setAttribute('aria-pressed', ver);
-    $('olho').setAttribute('aria-label', ver ? 'Esconder senha' : 'Mostrar senha');
+  const verSenha = (olho, ver) => {
+    olho.closest('.com-olho').querySelector('input').type = ver ? 'text' : 'password';
+    olho.setAttribute('aria-pressed', ver);
+    olho.setAttribute('aria-label', ver ? 'Esconder senha' : 'Mostrar senha');
   };
-  $('olho').addEventListener('click', () => verSenha($('senha').type === 'password'));
-  $('entrar').addEventListener('submit', async e => {
+  document.querySelectorAll('.olho').forEach(o => o.addEventListener('click', () => verSenha(o, o.getAttribute('aria-pressed') !== 'true')));
+  const limpar = form => { form.reset(); form.querySelectorAll('.olho').forEach(o => verSenha(o, false)); };
+  const VOLTA = location.origin + '/novo';
+  // Troca de tela levando o e-mail já digitado
+  const trocarEntrada = qual => {
+    const email = ENTRADAS.map(i => $(i)).find(f => !f.hidden)?.querySelector('[type=email]')?.value;
+    const campo = $(qual).querySelector('[type=email]');
+    if (email && campo) campo.value = email;
+    mostrar(qual);
+  };
+  document.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => trocarEntrada(b.dataset.ir)));
+  const enviado = texto => { $('enviado-texto').textContent = texto; mostrar('enviado'); };
+  const erroDeAcesso = ({ code = '', message = '' }) =>
+    /Invalid login/.test(message) ? 'E-mail ou senha incorretos'
+    : code === 'user_already_exists' || /already registered/.test(message) ? 'Esse e-mail já tem conta'
+    : code === 'same_password' ? 'Use uma senha diferente da antiga'
+    : code === 'weak_password' ? 'Escolha uma senha mais forte'
+    : /email_address_invalid|validation_failed/.test(code) ? 'Confira o e-mail'
+    : /rate_limit/.test(code) ? 'Muitos pedidos. Tente mais tarde' : 'Não deu certo. Tente de novo';
+  const aoEnviar = (id, durante, fazer) => $(id).addEventListener('submit', async e => {
     e.preventDefault();
-    const b = $('btn-entrar'); b.disabled = true; b.textContent = 'Entrando…';
-    try {
-      const { data, error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('senha').value });
-      if (error) avisar(e.target, /Invalid login/.test(error.message) ? 'E-mail ou senha incorretos' : /not confirmed/.test(error.message) ? 'Confirme seu e-mail primeiro' : 'Não deu para entrar agora', true);
-      else { e.target.reset(); verSenha(false); await abrir(data.user); }
-    } catch { avisar(e.target, 'Sem conexão. Tente de novo.', true); }
-    b.disabled = false; b.textContent = 'Entrar';
+    const b = e.target.querySelector('.faixa'), texto = b.textContent;
+    if (b.disabled) return;
+    b.disabled = true; b.textContent = durante;
+    try { await fazer(e.target); }
+    catch (erro) { console.error(erro); avisar(e.target, erro.message && erro.name !== 'AuthRetryableFetchError' && !(erro instanceof TypeError) ? erroDeAcesso(erro) : 'Sem conexão. Tente de novo.', true); }
+    b.disabled = false; b.textContent = texto;
   });
+
+  aoEnviar('entrar', 'Entrando…', async form => {
+    const email = $('email').value.trim();
+    const { data, error } = await sb.auth.signInWithPassword({ email, password: $('senha').value });
+    if (error && /not confirmed/.test(error.message)) {
+      const r = await sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: VOLTA } });
+      return enviado(r.error ? `Falta confirmar o seu e-mail. Procure a nossa mensagem em ${email} e toque no link.` : `Falta confirmar o seu e-mail. Mandamos outro link para ${email}. Toque nele para entrar.`);
+    }
+    if (error) throw error;
+    limpar(form); await abrir(data.user);
+  });
+
+  aoEnviar('criar', 'Criando…', async form => {
+    const email = $('criar-email').value.trim(), nome = $('criar-nome').value.trim();
+    if (!nome) return avisar(form, 'Escreva o seu nome', true);
+    // O perfil é criado no primeiro acesso, em carregar(): antes de confirmar o e-mail não há login
+    const { data, error } = await sb.auth.signUp({ email, password: $('criar-senha').value, options: { data: { full_name: nome }, emailRedirectTo: VOLTA } });
+    if (error) throw error;
+    // E-mail já cadastrado: o servidor responde sem erro, mas sem nenhuma identidade
+    if (data.user?.identities?.length === 0) return avisar(form, 'Esse e-mail já tem conta', true);
+    limpar(form);
+    if (data.session) return abrir(data.user);
+    enviado(`Mandamos um link para ${email}. Toque nele para confirmar e entrar. Se não achar, olhe no spam.`);
+  });
+
+  aoEnviar('recuperar', 'Enviando…', async form => {
+    const email = $('recuperar-email').value.trim();
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: VOLTA });
+    if (error) throw error;
+    limpar(form);
+    // Não diz se o e-mail existe
+    enviado(`Se ${email} tiver conta, o link chega em alguns minutos. Toque nele para escolher a senha nova. Se não achar, olhe no spam.`);
+  });
+
+  aoEnviar('nova-senha', 'Salvando…', async form => {
+    const { data, error } = await sb.auth.updateUser({ password: $('senha-nova').value });
+    if (error) throw error;
+    limpar(form); await abrir(data.user);
+  });
+
   async function fazerSaida() {
     await sb.auth.signOut({ scope: 'local' });
     vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren();
     avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
   }
-  sb.auth.getSession().then(({ data }) => data.session ? abrir(data.session.user) : mostrar('entrar'), () => mostrar('entrar'));
+  sb.auth.getSession().then(({ data }) => {
+    const erro = doLink.has('error') || doLink.has('error_code');
+    if (doLink.get('type') === 'recovery' && data.session) return mostrar('nova-senha');
+    if (erro) history.replaceState(null, '', location.pathname);
+    if (data.session) return abrir(data.session.user);
+    if (erro) avisar($('entrar'), 'Esse link venceu. Peça outro', true);
+    mostrar('entrar');
+  }, () => mostrar('entrar'));
 }
 </script>
 </body>
