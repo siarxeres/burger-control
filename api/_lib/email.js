@@ -51,7 +51,7 @@ export async function enviarEmailConfirmacaoPagamento(email, planoId) {
               Acesse o app a qualquer momento em <a href="https://${endereco}" style="color:#d85a30;text-decoration:none;font-weight:600">${endereco}</a> e aproveite o controle financeiro completo do seu negócio.
             </p>
             <p style="margin:0;font-size:14px;color:#666;line-height:1.6">
-              Obrigado por confiar no Minha Firma. Qualquer dúvida, responda este email.
+              Obrigado por confiar no Minha Firma. Qualquer dúvida, escreva para <a href="mailto:luminaprojetoseconsultoria@gmail.com" style="color:#d85a30">luminaprojetoseconsultoria@gmail.com</a>.
             </p>
           </td>
         </tr>

@@ -5,11 +5,12 @@ import { enviarEmailDeAcesso } from './_lib/email.js';
 // Criar conta e recuperar senha das telas novas. O Supabase cria a conta e o link; quem manda o e-mail
 // é o Resend, porque o envio que vem com o Supabase é só para testes e para depois de poucos e-mails por hora.
 const APP = 'https://minhafirma.app/novo';
+const TERMOS = '2026-12-29'; // versão dos textos de /termos e /privacidade; a mesma de novo.html
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ codigo: 'metodo' });
 
-  const { acao, nome, senha } = req.body || {};
+  const { acao, nome, senha, aceite } = req.body || {};
   const email = String(req.body?.email || '').trim().toLowerCase();
   if (!['criar', 'recuperar'].includes(acao)) return res.status(400).json({ codigo: 'pedido' });
   if (email.length > 254 || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email)) return res.status(400).json({ codigo: 'email_address_invalid' });
@@ -43,6 +44,11 @@ export default async function handler(req, res) {
       throw new Error(`Login ${resp.status} ${erro}`);
     }
     if (!dados.hashed_token) throw new Error('Link sem código');
+
+    // Guarda o aceite marcado no cadastro. Se falhar, o app pede de novo no primeiro acesso
+    if (acao === 'criar' && aceite === TERMOS && dados.id)
+      await banco('aceites?on_conflict=user_id,versao', { metodo: 'POST', corpo: { user_id: dados.id, versao: TERMOS }, prefer: 'resolution=ignore-duplicates,return=minimal' })
+        .catch(err => console.error('[conta] Aceite não gravado:', err?.message || err));
 
     // Depois do # o endereço não vai para nenhum servidor nem fica em registros
     const link = `${APP}#${new URLSearchParams({ token_hash: dados.hashed_token, type: acao === 'criar' ? 'signup' : 'recovery' })}`;
