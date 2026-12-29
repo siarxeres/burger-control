@@ -139,6 +139,11 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
    - **Preço mínimo** = (materiais + hora × tempo) ÷ (1 − taxa do cartão). Com a agenda cheia nesse preço, o lucro real do mês é zero
    - **Sugerido** = o mesmo, deixando também a parte da firma (10%, ajustável), arredondado para cima
 
+11. **Meus insumos** (Menu, tela 11; **proposta, só no ar depois do ok do dono e das tabelas `insumos` e `ligacoes_nota`**): um preço por insumo, com data e origem (à mão ou nota); mudar o preço recalcula todos os serviços e mostra antes quais passam a dar prejuízo. Os serviços guardam o nome do insumo e quantos atendimentos a embalagem rende
+   - **Itens da nota**: depois de lançar a compra (uma vez só, como antes), a tela "Itens da nota" propõe a qual insumo cada item corresponde e quantas unidades vêm na embalagem. Preço = custo do item ÷ (quantidade × embalagem). Nada muda sem a pessoa confirmar; fechar a tela deixa só a despesa. A escolha é lembrada por fornecedor em `ligacoes_nota` ("Não é insumo" também)
+   - Nota mais antiga que o preço atual vem desmarcada. Nota já lançada tem o botão "só atualizar os meus insumos", que não cria despesa. Nota emitida pela própria firma não mexe em preço
+   - No XML os itens são lidos no aparelho, sem custo novo; em foto e PDF a IA devolve até 60 itens
+
 ### Upgrade de plano
 1. Recurso bloqueado dispara `alertPlano()` com CTA de upgrade
 2. `/pricing` mostra o plano único e leva para `/novo`
