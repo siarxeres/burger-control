@@ -4,7 +4,7 @@
 -- Os dados da empresa ficam em ajustes_firma, e não em profiles, porque os administradores leem profiles inteira.
 -- avisos_em e consultoria_em: quando a pessoa aceitou; vazio = não aceitou ou retirou.
 -- autorizacoes guarda a data de cada aceite e de cada retirada, escrita só pelo banco.
--- Para desfazer: drop trigger registra_autorizacoes on public.ajustes_firma; drop function public.registrar_autorizacoes();
+-- Para desfazer: drop function public.cadastros_para_consultoria(); drop trigger registra_autorizacoes on public.ajustes_firma; drop function public.registrar_autorizacoes();
 --   drop table public.autorizacoes; alter table public.agendamentos drop column whatsapp;
 --   alter table public.ajustes_firma drop column nome_negocio, drop column profissao, drop column cidade, drop column uf,
 --   drop column whatsapp, drop column avisos_em, drop column consultoria_em;
@@ -61,3 +61,21 @@ revoke all on function public.registrar_autorizacoes() from public, anon, authen
 
 create trigger registra_autorizacoes after insert or update on public.ajustes_firma
   for each row execute function public.registrar_autorizacoes();
+
+-- Lista do painel administrativo: só quem aceitou a consultoria, e só o cadastro (decisão do dono, 29/12/2026).
+-- Vendas, gastos, lucro, notas e clientes não saem daqui. Quem retira o aceite some na hora
+create function public.cadastros_para_consultoria()
+returns table (nome text, email text, nome_negocio text, profissao text, cidade text, uf text, whatsapp text, cnpj text, aceita_mensagens boolean, consultoria_em timestamptz)
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if coalesce(public.get_my_role(), '') not in ('admin', 'administrador') then
+    raise exception 'Só para administradores' using errcode = '42501';
+  end if;
+  return query
+    select p.full_name, p.email, a.nome_negocio, a.profissao, a.cidade, a.uf, a.whatsapp, a.cnpj, a.avisos_em is not null, a.consultoria_em
+    from public.ajustes_firma a join public.profiles p on p.id = a.user_id
+    where a.consultoria_em is not null
+    order by a.consultoria_em desc;
+end $$;
+revoke all on function public.cadastros_para_consultoria() from public, anon;
+grant execute on function public.cadastros_para_consultoria() to authenticated;
