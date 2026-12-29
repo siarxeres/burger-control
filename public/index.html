@@ -1576,7 +1576,7 @@ async function loadCentros(){
       centrosPermitidos = todosCentros;
     } else {
       const prioridade = ['gratis','starter','pro','enterprise'];
-      const nivel = prioridade.indexOf(planoId);
+      const nivel = prioridade.indexOf(planoId === 'mei' ? 'starter' : planoId); // 'mei' é o plano das telas novas
       centrosPermitidos = todosCentros.filter(c => {
         const cnivel = prioridade.indexOf(c.plano_minimo);
         return cnivel <= nivel || (c.personalizado && c.conta_id === currentUser.id);

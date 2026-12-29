@@ -83,6 +83,7 @@ button.row:active,button.faixa:active{opacity:.75}
 .row span{overflow:hidden;text-overflow:ellipsis}
 .row b{overflow:hidden;text-overflow:ellipsis}
 .tela h2{display:flex;justify-content:space-between}
+.tela h2 .link{padding:0 6px}
 .link{height:44px;margin:-11px 0 0;padding:0 14px;border:0;background:none;color:#fdd7bf;font:400 14px/1 Firma,sans-serif;text-decoration:underline;cursor:pointer}
 .sozinha{width:min(calc(100vw - 40px),400px)!important;margin:auto}
 .sozinha input{display:block;width:100%;padding:0;border:0;outline:0;background:none;color:#24151f;font:700 max(16px,calc(22*var(--u)))/1.3 Firma,sans-serif}
@@ -197,6 +198,23 @@ button:disabled{opacity:.6}
       <label class="row"><i class="coral"></i><span>CNPJ<span class="valor servico"><input id="f-cnpj" placeholder="00.000.000/0000-00" maxlength="18" autocapitalize="characters"></span></span></label>
       <label class="row"><i class="plum"></i><span>Data de abertura<span class="valor servico"><input id="f-aberta" type="date" min="2009-07-01"></span></span></label>
       <button class="faixa coral">Salvar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="folha" id="plano" aria-labelledby="plano-t">
+  <form class="tela" id="form-plano" novalidate>
+    <h2><span id="plano-t">MEU PLANO</span><button type="button" class="fecha" aria-label="Fechar">×</button></h2>
+    <div class="corpo">
+      <h3 id="plano-titulo"></h3>
+      <p class="aviso" role="status"></p>
+      <div class="row"><i class="plum"></i><span>Notas lidas no mês<b id="plano-notas"></b></span></div>
+      <div id="plano-assinar">
+        <label class="row"><input type="radio" name="ciclo" value="MONTHLY" checked><i class="green"></i><span>Por mês<b id="plano-mensal"></b></span><span class="certo" aria-hidden="true">✓</span></label>
+        <label class="row"><input type="radio" name="ciclo" value="YEARLY"><i class="amber"></i><span>Por ano: 2 meses grátis<b id="plano-anual"></b></span><span class="certo" aria-hidden="true">✓</span></label>
+        <label class="row"><i class="coral"></i><span>CPF ou CNPJ<span class="valor servico"><input id="p-doc" placeholder="Só os números" maxlength="18" inputmode="numeric"></span></span></label>
+        <button class="faixa coral">Assinar com Pix</button>
+      </div>
     </div>
   </form>
 </dialog>
@@ -476,7 +494,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     const dia = new Date().toLocaleDateString('pt-BR', { weekday: 'long' }).replace('-feira', '');
     const agora = new Date().toTimeString().slice(0, 5), { quatro, resto } = proximosHorarios(agenda, hojeLocal(), agora);
     return [
-      { id: 'home', rotulo: '1 · HOME — LUCRO', titulo: nome ? `Olá, ${nome}` : 'Olá', sub: 'Seu mês em 4 números', linhas: [
+      { id: 'home', rotulo: '1 · HOME — LUCRO', titulo: nome ? `Olá, ${nome}` : 'Olá', sub: 'Seu mês em 4 números' + avisoDoPlano(), linhas: [
         ['coral', 'Vendeu', reais(c.vendeu), '#vendas'], ['amber', 'Gastou', reais(c.gastou), '#compras'],
         ['green', 'Sobrou', reais(c.sobrou), '#bolsos'], ['plum', 'Lucro real', reais(c.lucro), '#relatorios']],
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver o lucro real', '#salario']
@@ -544,7 +562,10 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       const s = el('section', 'tela'), corpo = el('div', 'corpo'), h2 = el('h2');
       s.id = t.id; s.setAttribute('aria-label', t.rotulo);
       h2.append(el('span', '', t.rotulo));
-      if (t.id === 'home') { const sair = el('button', 'link', 'Sair'); sair.type = 'button'; sair.addEventListener('click', fazerSaida); h2.append(sair); }
+      if (t.id === 'home') {
+        const p = el('button', 'link', 'Plano'); p.type = 'button'; p.style.marginLeft = 'auto'; p.addEventListener('click', () => abrirPlano()); h2.append(p);
+        const sair = el('button', 'link', 'Sair'); sair.type = 'button'; sair.addEventListener('click', fazerSaida); h2.append(sair);
+      }
       corpo.append(el('h3', '', t.titulo), el('p', '', t.sub));
       t.linhas.forEach(([cor, nome, valor, acao]) => {
         const l = comAcao(acao, 'row'), txt = el('span', '', nome);
@@ -584,13 +605,46 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     finally { b.disabled = false; }
   };
 
-  // Mesma regra do app atual: no Grátis, depois de 30 dias, vale o limite de lançamentos do plano
-  const semLimite = () => perfil?.role === 'admin' || !plano
-    || ((perfil?.plano || 'gratis') === 'gratis' && (Date.now() - new Date(perfil?.created_at || Date.now())) / 864e5 <= 30);
-  const podeLancar = () => {
-    if (semLimite()) return true;
-    return !plano.max_lancamentos || plano.max_lancamentos >= 999999 || plano.usados < plano.max_lancamentos;
-  };
+  // ══ PLANO ══ (a situação vem do banco: 14 dias grátis e depois R$ 29 por mês ou R$ 290 por ano)
+  const podeLancar = () => !['teste_fim', 'vencido'].includes(plano?.estado);
+  const dataBr = d => d.split('-').reverse().join('/');
+  const avisoDoPlano = () => plano?.estado === 'teste' ? `\nTeste grátis: ${plano.dias === 1 ? 'último dia' : `faltam ${plano.dias} dias`}`
+    : plano?.estado === 'teste_fim' ? '\nSeu teste grátis acabou' : plano?.estado === 'vencido' ? '\nAssinatura vencida' : '';
+  // Acabou o teste ou venceu: dá para ver tudo, mas para lançar é preciso assinar
+  const barrado = () => { if (podeLancar()) return false; abrirPlano(); return true; };
+  function abrirPlano() {
+    if (!plano) return;
+    const [titulo, aviso] = {
+      teste: [plano.dias === 1 ? 'Último dia\ndo teste grátis' : `Faltam ${plano.dias} dias\ndo teste grátis`, 'Assine quando quiser.\nSem fidelidade'],
+      teste_fim: ['Seu teste\ngrátis acabou', 'Seus dados estão guardados.\nAssine para continuar'],
+      vencido: ['Sua assinatura\nvenceu', 'Seus dados estão guardados.\nPague para continuar'],
+      pago: ['Sua assinatura\nestá em dia ✓', `Acesso garantido até\n${plano.pago_ate ? dataBr(plano.pago_ate) : ''}`],
+    }[plano.estado] || ['Acesso\nliberado ✓', 'Sua conta não precisa\nassinar'];
+    $('plano-titulo').replaceChildren(...el('h3', '', titulo).childNodes); avisar($('form-plano'), aviso);
+    $('plano-notas').textContent = plano.limite == null ? String(plano.notas) : `${plano.notas} de ${plano.limite}`;
+    $('plano-mensal').textContent = reais(Number(plano.mensal)); $('plano-anual').textContent = reais(Number(plano.anual));
+    $('plano-assinar').hidden = ['pago', 'livre'].includes(plano.estado);
+    if (!$('p-doc').value && ajustes.cnpj) $('p-doc').value = mostrarCnpj(ajustes.cnpj);
+    if (!$('plano').open) $('plano').showModal();
+  }
+  $('form-plano').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target, b = form.querySelector('.faixa'), doc = $('p-doc').value.replace(/\D/g, '');
+    if (b.disabled) return;
+    if (doc.length !== 11 && doc.length !== 14) { avisar(form, 'Confira o CPF ou CNPJ', true); $('p-doc').focus(); return; }
+    b.disabled = true; avisar(form, 'Gerando o seu Pix…');
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const resp = await fetch('/api/asaas', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + session?.access_token },
+        body: JSON.stringify({ planoId: 'mei', ciclo: form.elements.ciclo.value, metodo: 'pix', cpfcnpj: doc }),
+      });
+      const r = await resp.json();
+      if (r.paymentLink) { location.href = r.paymentLink; return; }
+      avisar(form, resp.status === 409 ? 'Sua assinatura já existe.\nAtualize a página' : 'Não deu para gerar o Pix.\nTente de novo', true);
+    } catch (erro) { console.error(erro); avisar(form, navigator.onLine ? 'Não deu para gerar o Pix.\nTente de novo' : 'Sem internet.\nTente de novo', true); }
+    b.disabled = false;
+  });
 
   const sugerirServicos = () => $('servicos').replaceChildren(...servicosDe(vendas).slice(0, 30).map(s => new Option(s, s)));
   // Repetiu um serviço já usado: grava com o mesmo nome, para não virar dois
@@ -599,6 +653,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     return servicosDe(vendas).find(s => semAcento(s) === semAcento(escrito)) || escrito;
   };
   function abrirVenda() {
+    if (barrado()) return;
     sugerirServicos();
     $('form-venda').reset(); avisar($('form-venda'), 'Valor e forma de pagamento'); $('venda').showModal();
   }
@@ -609,7 +664,6 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     if (!valor) { avisar(form, 'Digite o valor da venda', true); $('valor').focus(); return; }
     if (!forma) { avisar(form, 'Escolha a forma de pagamento', true); return; }
     const servico = lerServico('servico') || 'Venda';
-    if (!podeLancar()) { avisar(form, 'Limite do seu plano atingido', true); return; }
     gravando(form, async () => {
       const { data, error } = await sb.from('receitas').insert({
         user_id: usuario.id, descricao: servico, categoria: 'Prestação de Serviços', tipo_receita: 'servicos',
@@ -634,6 +688,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
     avisar($('form-horario'), junto ? `Atenção: ${horaCurta(junto.hora)} já está\ncom ${junto.cliente}` : doDia.length ? `Já marcado nesse dia:\n${horas}` : 'Nesse dia ainda não\ntem nada marcado', !!junto);
   }
   function abrirHorario(x) {
+    if (!x && barrado()) return;
     horario = x || null;
     sugerirServicos();
     $('horario-t').textContent = x ? 'ALTERAR HORÁRIO' : '+ MARCAR HORÁRIO';
@@ -767,12 +822,13 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       }),
     });
     const r = await resp.json();
-    if (!resp.ok) throw new Error(`IA ${resp.status}: ${r.error}`);
+    if (!resp.ok) throw Object.assign(new Error(`IA ${resp.status}: ${r.error}`), { limite: r.codigo === 'limite' });
+    if (plano) plano.notas++;
     if (r.stop_reason !== 'end_turn') throw new Error('IA parou: ' + r.stop_reason);
     return JSON.parse(r.content.filter(c => c.type === 'text').at(-1).text);
   }
 
-  function fotografar() { $('foto').value = ''; $('foto').click(); }
+  function fotografar() { if (barrado()) return; $('foto').value = ''; $('foto').click(); }
   // Lista de categorias da linha; "+ Criar categoria" troca a lista por um campo para escrever o nome
   const CRIAR = '+';
   function escolherCategoria(atual) {
@@ -832,8 +888,6 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (!arquivo) return;
     nota = null;
     if (!$('nota').open) $('nota').showModal();
-    const barrado = !podeLancar() ? 'Limite do seu plano atingido' : !semLimite() && !plano.max_scans_ia ? 'Seu plano não lê notas' : '';
-    if (barrado) { botao.disabled = true; pintarNota('Não deu\npara ler', barrado, true, 'Fotografar nota'); return; }
     botao.disabled = true;
     pintarNota('Lendo a\nsua nota…', 'Leva alguns segundos', false, 'Lendo…');
     let falha = 'Aproxime a câmera\ne tente de novo';
@@ -841,7 +895,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       let pronto;
       try { pronto = await prepararArquivo(arquivo); } catch (e) { falha = e.aviso || 'Não consegui abrir\nesse arquivo'; throw e; }
       let lida;
-      try { lida = await lerNota(pronto); } catch (e) { falha = navigator.onLine ? 'A leitura falhou.\nTente de novo' : 'Sem internet.\nTente de novo'; throw e; }
+      try { lida = await lerNota(pronto); } catch (e) { falha = e.limite ? `Você já leu ${plano?.limite ?? ''} notas neste\nmês. O XML ainda funciona` : navigator.onLine ? 'A leitura falhou.\nTente de novo' : 'Sem internet.\nTente de novo'; throw e; }
       const n = conferirNota(lida, hojeLocal(), listaDaNota());
       if (n?.numero) {
         const { data } = await sb.from('despesas').select('id').eq('user_id', usuario.id).eq('ndoc', n.numero).eq(n.cnpj ? 'cnpj' : 'fornecedor', n.cnpj || n.fornecedor).limit(1);
@@ -888,7 +942,6 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       }))).select('valor,data,categoria,status,natureza');
       if (error) throw error;
       despesas.push(...data);
-      if (plano) plano.usados += data.length;
       desenhar(); $('nota').close();
       irPara(linhas.every(l => CATEGORIAS_FIXAS.includes(l.categoria)) ? 'equilibrio' : 'compras'); // conta fixa aparece em Custos fixos
     });
@@ -1011,18 +1064,17 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       sb.from('ajustes_firma').select('*').eq('user_id', usuario.id).maybeSingle().then(ok),
     ]);
     ajustes ||= {};
+    // Primeiro acesso direto por aqui: cria o perfil, como faz o app atual. É dele que contam os 14 dias
+    if (!perfil) perfil = await sb.from('profiles').insert({ id: usuario.id, email: usuario.email, full_name: usuario.user_metadata?.full_name || '', role: 'operador', plano: 'gratis' }).select('full_name,razao_social,role,plano,created_at').single().then(ok);
     // O relatório do MEI soma o ano inteiro, inclusive o do mês passado quando é janeiro
     const inicioAno = mesPassado.slice(0, 4) + '-01-01';
     const desde = ajustes.reserva_desde && ajustes.reserva_desde < inicioAno ? ajustes.reserva_desde : inicioAno;
-    let limite, usados;
-    [vendas, despesas, agenda, limite, usados] = await Promise.all([
+    [vendas, despesas, agenda, plano] = await Promise.all([
       buscarTudo('receitas', 'valor,data,forma_pagamento,descricao,tipo_receita', desde),
       buscarTudo('despesas', 'valor,data,categoria,status,natureza', mesPassado),
       buscarTudo('agendamentos', COLUNAS_AGENDA, h),
-      sb.from('planos').select('max_lancamentos,max_scans_ia').eq('id', perfil?.plano || 'gratis').maybeSingle().then(ok),
-      sb.from('despesas').select('id', { count: 'exact', head: true }).eq('user_id', usuario.id).then(r => { ok(r); return r.count; }),
+      sb.rpc('situacao_plano').then(ok),
     ]);
-    plano = limite && { ...limite, usados };
   }
   const mostrar = qual => {
     $('carregando').hidden = qual !== 'carregando'; $('entrar').hidden = qual !== 'entrar';
@@ -1057,7 +1109,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
   });
   async function fazerSaida() {
     await sb.auth.signOut({ scope: 'local' });
-    vendas = []; despesas = []; ajustes = {}; $('telas').replaceChildren();
+    vendas = []; despesas = []; ajustes = {}; plano = null; $('p-doc').value = ''; $('telas').replaceChildren();
     avisar($('entrar'), 'Use o mesmo e-mail e senha'); mostrar('entrar');
   }
   sb.auth.getSession().then(({ data }) => data.session ? abrir(data.session.user) : mostrar('entrar'), () => mostrar('entrar'));

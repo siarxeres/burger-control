@@ -4,6 +4,7 @@ const NOMES_PLANO = {
   starter:    'Starter',
   pro:        'Pro',
   enterprise: 'Enterprise',
+  mei:        'Minha Firma',
 };
 
 export async function enviarEmailConfirmacaoPagamento(email, planoId) {
@@ -12,6 +13,7 @@ export async function enviarEmailConfirmacaoPagamento(email, planoId) {
     if (!apiKey) throw new Error('RESEND_API_KEY não configurada');
 
     const nomePlano = NOMES_PLANO[planoId] || planoId;
+    const endereco = planoId === 'mei' ? 'minhafirma.app/novo' : 'minhafirma.app';
     const resend = new Resend(apiKey);
 
     const html = `<!DOCTYPE html>
@@ -46,7 +48,7 @@ export async function enviarEmailConfirmacaoPagamento(email, planoId) {
               </tr>
             </table>
             <p style="margin:0 0 24px;font-size:14px;color:#666;line-height:1.6">
-              Acesse o app a qualquer momento em <a href="https://minhafirma.app" style="color:#d85a30;text-decoration:none;font-weight:600">minhafirma.app</a> e aproveite o controle financeiro completo do seu negócio.
+              Acesse o app a qualquer momento em <a href="https://${endereco}" style="color:#d85a30;text-decoration:none;font-weight:600">${endereco}</a> e aproveite o controle financeiro completo do seu negócio.
             </p>
             <p style="margin:0;font-size:14px;color:#666;line-height:1.6">
               Obrigado por confiar no Minha Firma. Qualquer dúvida, responda este email.
