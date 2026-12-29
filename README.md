@@ -116,7 +116,8 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
 1. Login com a conta existente; criar conta e recuperar senha continuam em `/`
 2. "+ Nova venda" pede valor e forma de pagamento → insere em `receitas`
 3. Salário, custos fixos, reserva, DAS e taxa do cartão ficam em `ajustes_firma` (uma linha por pessoa, acesso só à própria linha); toca-se no item da tela para alterar
-4. Regras de cálculo (função `calcular`, em `novo.html`):
+4. **Foto da nota** (tela Compras): a foto é reduzida no aparelho e enviada a `/api/claude` (modelo `claude-sonnet-5-6`, resposta em formato fixo). A IA separa os itens em até 3 categorias; a pessoa confere, corrige e salva, gerando uma despesa por categoria (`ia = true`, centro de custo Operacional). A foto não é guardada. O app avisa se a soma não bate com o total, se a nota já foi lançada, se é de outro mês ou se a data não foi lida. No Grátis com o trial vencido a leitura fica bloqueada; a cota mensal dos planos pagos não é contada (`scans_mes` nunca é atualizado, também no app principal)
+5. Regras de cálculo (função `calcular`, em `novo.html`):
    - **Lucro real** = vendas − gastos − custos fixos − DAS − salário (os descontos do salário e do DAS foram decididos em 29/12/2026)
    - **Gastos** = despesas do mês, sem as rejeitadas, as de custo fixo/imposto e o pró-labore, mais a taxa do cartão
    - **Custos fixos** = valor informado; se não houver, a soma das despesas de custo fixo/imposto lançadas no mês (sem a categoria Impostos quando o DAS está informado)
@@ -199,7 +200,7 @@ Geridos pelo admin. Trial de 30 dias no plano Grátis (acesso total durante a ja
 
 ## Pendências
 
-- ⬜ **Telas novas (`/novo`) — partes que faltam** — ler a nota por foto e lançar o gasto; agenda e lembretes por WhatsApp; serviço na venda (para "Melhor serviço"); relatório do DAS-MEI; definir planos e preço; trocar a página inicial.
+- ⬜ **Telas novas (`/novo`) — partes que faltam** — agenda e lembretes por WhatsApp; serviço na venda (para "Melhor serviço"); relatório do DAS-MEI; definir planos e preço; trocar a página inicial.
 
 - ⬜ **Downgrade automático por inadimplência (frente a construir)** — hoje o webhook do Asaas (`webhook-asaas.js`) só **sobe** o plano ao confirmar pagamento; não há mecanismo que **desça** quando o cliente para de pagar. Regra desejada: "cliente que não paga por ~1 mês volta automaticamente para Grátis, sem perder os dados lançados (poderá voltar a pagar e reencontrar tudo)". Implementação: reagir a eventos de cancelamento/atraso do Asaas (ex.: `PAYMENT_OVERDUE`, `SUBSCRIPTION_DELETED`) e setar `plano='gratis'`. Mexe em pagamento e dado de usuário — tratar como workstream próprio com autorização explícita. O teste de reversão das contas UDSHOP/CONECTADOSCPA fica para quando esse mecanismo existir (foram rebaixadas manualmente em 24/06/2026).
 - ⬜ **Etapa 2 do orçamento — versão limitada no Grátis vs completa no pago (frente estratégica, junto do redesenho de planos)** — a Etapa 1 liberou o orçamento completo e igual para todos os planos. Como isso tirou um diferencial do Enterprise, a Etapa 2 deve definir uma versão **limitada** do orçamento no Grátis (prova o conceito) e completa nos pagos (poder total) — meio-termo para manter a porta de entrada universal sem perder o orçamento como diferencial. Decisão do **limite** (quantas categorias? quantos meses? algum recurso só no pago?) ainda não tomada — não definir no impulso; tratar junto do **redesenho de planos** (fronteira grátis vs pago) e idealmente após observação de ativação ao vivo. Avaliar também se o limite de 10 lançamentos do Grátis atrita com a estratégia de ativação.
