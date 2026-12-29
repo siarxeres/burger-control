@@ -437,7 +437,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
     const d = despesas.filter(x => x.data.startsWith(qual) && x.status !== 'Rejeitado' && x.categoria !== 'Pró-labore');
     const ehFixa = x => x.natureza === 'fixa' || x.natureza === 'imposto' || CATEGORIAS_FIXAS.includes(x.categoria);
     const compras = d.filter(x => !ehFixa(x));
-    // O DAS informado na tela 7 é descontado à parte; aí um DAS lançado em "Impostos" não conta de novo.
+    // O DAS informado na tela 8 é descontado à parte; aí um DAS lançado em "Impostos" não conta de novo.
     // Se a pessoa informou os custos fixos, vale esse valor; senão, somam-se os lançamentos de custo fixo
     const fixos = ajustes.custos_fixos == null ? somar(d.filter(x => ehFixa(x) && !(das && x.categoria === 'Impostos'))) : Number(ajustes.custos_fixos);
     const vendeu = somar(v), gastou = somar(compras) + taxa(v), sobrou = vendeu - gastou;
@@ -575,32 +575,32 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ...[0, 1, 2].map(i => [['coral', 'amber', 'green'][i], c.categorias[i]?.[0] || '—', reais(c.categorias[i]?.[1] ?? 0)]),
         ['plum', 'Total compras', reais(c.compras)]],
         faixa: ['coral', 'Fotografar nota', fotografar] },
-      { id: 'equilibrio', rotulo: '4 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', sub: 'Meta do mês', linhas: [
+      { id: 'agenda', rotulo: '4 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: ['coral', 'green', 'amber', 'plum'].map((cor, i) => {
+        const x = quatro[i];
+        return x ? [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, [x.servico, x.valor == null ? null : reais(x.valor)].filter(Boolean).join(' · ') || 'Sem serviço', () => abrirHorario(x)]
+          : [cor, '—', 'Livre', () => abrirHorario()];
+      }),
+        faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
+      { id: 'equilibrio', rotulo: '5 · PONTO DE EQUILÍBRIO', titulo: 'Quanto falta\npara empatar?', sub: 'Meta do mês', linhas: [
         ['amber', 'Custos fixos', reais(c.fixos), () => abrirAjuste('custos_fixos')], ['green', 'Já vendeu', reais(c.vendeu), '#vendas'],
         ['green', 'Faltam', reais(c.faltaVender) + (c.passou ? ' ✓' : '')], ['plum', 'Acima da meta', reais(c.acima)]],
         faixa: c.salario == null ? ['amber', 'Informe seu salário\npara ver quanto falta', '#salario']
           : c.passou ? ['green', 'Daqui pra frente\né lucro'] : ['amber', 'Ainda falta vender\npara ter lucro'] },
-      { id: 'bolsos', rotulo: '5 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: 'Nada de misturar\ncasa e firma', linhas: [
+      { id: 'bolsos', rotulo: '6 · BOLSOS SEPARADOS', titulo: 'Cada real\nno seu bolso', sub: 'Nada de misturar\ncasa e firma', linhas: [
         ['coral', 'Firma', reais(c.bolsos.firma)], ['amber', 'Contas', reais(c.bolsos.contas)],
         ['green', 'Reserva', reais(c.bolsos.reserva), '#reserva'], ['plum', 'Seu salário', reais(c.bolsos.salario), '#salario']],
         faixa: ['plum', 'Separação automática\na cada venda'] },
-      { id: 'reserva', rotulo: '6 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% de cada venda\nvai sozinho', linhas: [
+      { id: 'reserva', rotulo: '7 · RESERVA', titulo: 'Reserva sem\nperceber', sub: '10% de cada venda\nvai sozinho', linhas: [
         ['green', 'Guardado no mês', reais(c.guardado)], ['amber', 'Meta', reais(c.meta), () => abrirAjuste('reserva_meta')],
         ['coral', 'Já tem', reais(c.jaTem), () => abrirAjuste('reserva_inicial')], ['plum', 'Faltam', reais(c.faltaReserva)]],
         faixa: c.meta ? ['green', `${c.pctReserva}% da meta`] : ['amber', 'Informe sua meta', () => abrirAjuste('reserva_meta')] },
-      { id: 'salario', rotulo: '7 · PRÓ-LABORE + DAS', titulo: 'Seu salário,\nvocê calibra', sub: 'Quanto quer ganhar\npor dia?', linhas: [
+      { id: 'salario', rotulo: '8 · PRÓ-LABORE + DAS', titulo: 'Seu salário,\nvocê calibra', sub: 'Quanto quer ganhar\npor dia?', linhas: [
         ['coral', 'Por dia', reais(ajustes.salario_dia), () => abrirAjuste('salario_dia')],
         ['green', `No mês (${ajustes.dias_mes || 22} dias)`, reais(c.salario), () => abrirAjuste('dias_mes')],
         ['amber', 'DAS-MEI', ajustes.das_valor == null ? '—' : reais(ajustes.das_valor) + '/mês', () => abrirAjuste('das_valor')],
         ['plum', 'Vence dia', c.dasPago ? '20 ✓ pago' : '20', () => salvarAjuste({ das_pago_em: c.dasPago ? null : hojeLocal().slice(0, 7) })]],
         faixa: c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : c.dasReservado ? ['amber', 'DAS já reservado\nno bolso Contas', '#bolsos']
           : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
-      { id: 'agenda', rotulo: '8 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}` + (resto ? `\ne mais ${resto} depois destes` : ''), linhas: ['coral', 'green', 'amber', 'plum'].map((cor, i) => {
-        const x = quatro[i];
-        return x ? [cor, `${quandoE(x, hojeLocal())} — ${x.cliente}`, [x.servico, x.valor == null ? null : reais(x.valor)].filter(Boolean).join(' · ') || 'Sem serviço', () => abrirHorario(x)]
-          : [cor, '—', 'Livre', () => abrirHorario()];
-      }),
-        faixa: ['green', '+ Marcar horário', () => abrirHorario()] },
       { id: 'relatorios', rotulo: '9 · RELATÓRIOS', titulo: 'O mês numa\nolhada só', sub: 'Sem planilha,\nsem contador no zap', linhas: [
         ['coral', 'Melhor serviço', c.melhorServico || '—'], ['green', 'Ticket médio', reais(c.ticket)], ['amber', 'Clientes', `${c.qtd} no mês`],
         ['plum', 'Lucro', reais(c.lucro) + (c.variacao == null ? '' : ` ${c.variacao < 0 ? '↓' : '↑'}${Math.abs(c.variacao)}%`)]],
