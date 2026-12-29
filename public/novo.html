@@ -159,18 +159,21 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const taxa = lista => somar(lista.filter(ehCartao)) * Number(ajustes.taxa_cartao || 0) / 100;
   const salario = ajustes.salario_dia == null ? null : Number(ajustes.salario_dia) * Number(ajustes.dias_mes || 22);
 
+  const das = Number(ajustes.das_valor || 0);
+
   const resumo = qual => {
     const v = vendas.filter(x => x.data.startsWith(qual));
     // Pró-labore fica fora dos gastos porque o salário já é descontado à parte
     const d = despesas.filter(x => x.data.startsWith(qual) && x.status !== 'Rejeitado' && x.categoria !== 'Pró-labore');
     const ehFixa = x => x.natureza === 'fixa' || x.natureza === 'imposto' || CATEGORIAS_FIXAS.includes(x.categoria);
     const compras = d.filter(x => !ehFixa(x));
+    // O DAS informado na tela 7 é descontado à parte; aí um DAS lançado em "Impostos" não conta de novo.
     // Se a pessoa informou os custos fixos, vale esse valor; senão, somam-se os lançamentos de custo fixo
-    const fixos = ajustes.custos_fixos == null ? somar(d.filter(ehFixa)) : Number(ajustes.custos_fixos);
+    const fixos = ajustes.custos_fixos == null ? somar(d.filter(x => ehFixa(x) && !(das && x.categoria === 'Impostos'))) : Number(ajustes.custos_fixos);
     const vendeu = somar(v), gastou = somar(compras) + taxa(v), sobrou = vendeu - gastou;
-    // Regra aprovada em 29/12/2026: o lucro desconta o salário
+    // Regra aprovada em 29/12/2026: o lucro desconta o salário e o DAS
     // Sem salário informado não há lucro real para mostrar
-    const lucro = salario == null ? null : sobrou - fixos - salario;
+    const lucro = salario == null ? null : sobrou - fixos - das - salario;
     return { v, compras, fixos, vendeu, gastou, sobrou, lucro };
   };
   const r = resumo(mes), ant = resumo(mesAnterior);
@@ -192,7 +195,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const guardado = r.vendeu * 0.1;
   let resto = Math.max(0, r.sobrou);
   const separar = quer => { const x = Math.min(resto, quer); resto -= x; return x; };
-  const bolsos = { reserva: separar(guardado), contas: separar(r.fixos), salario: separar(salario || 0) };
+  const bolsos = { reserva: separar(guardado), contas: separar(r.fixos + das), salario: separar(salario || 0) };
   bolsos.firma = resto;
 
   const jaTem = Number(ajustes.reserva_inicial || 0) + 0.1 * somar(vendas.filter(x => x.data >= (ajustes.reserva_desde || mes + '-01') && x.data <= hoje));
@@ -207,7 +210,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
     pctReserva: meta ? Math.min(100, Math.floor(jaTem / meta * 100)) : null,
     qtd: r.v.length, ticket: r.v.length ? r.vendeu / r.v.length : null,
     variacao: ant.vendeu > 0 && ant.lucro > 0 ? Math.round((r.lucro / ant.lucro - 1) * 100) : null,
-    dasPago: ajustes.das_pago_em === mes,
+    dasReservado: das > 0 && bolsos.contas >= das, dasPago: ajustes.das_pago_em === mes,
   };
 }
 
@@ -272,7 +275,8 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         ['green', `No mês (${ajustes.dias_mes || 22} dias)`, reais(c.salario), () => abrirAjuste('dias_mes')],
         ['amber', 'DAS-MEI', ajustes.das_valor == null ? '—' : reais(ajustes.das_valor) + '/mês', () => abrirAjuste('das_valor')],
         ['plum', 'Vence dia', c.dasPago ? '20 ✓ pago' : '20', () => salvarAjuste({ das_pago_em: c.dasPago ? null : hojeLocal().slice(0, 7) })]],
-        faixa: c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
+        faixa: c.dasPago ? ['green', 'DAS deste mês\njá está pago ✓'] : c.dasReservado ? ['amber', 'DAS já reservado\nno bolso Contas', '#bolsos']
+          : ['amber', 'Pagou o DAS?\nToque em "Vence dia"'] },
       { id: 'agenda', rotulo: '8 · AGENDA / CLIENTES', titulo: 'Seu dia\norganizado', sub: `Hoje · ${dia}`, linhas: [
         ['coral', '—', '—'], ['green', '—', '—'], ['amber', '—', '—'], ['plum', '—', '—']],
         faixa: ['green', 'Agenda em breve'] },
@@ -374,7 +378,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
   const AJUSTES = {
     salario_dia: { t: 'SEU SALÁRIO', p: 'Quanto quer\nganhar por dia?', d: 'O lucro já desconta esse valor', n: 'Por dia' },
     dias_mes: { t: 'SEU SALÁRIO', p: 'Quantos dias\npor mês?', d: 'Dias que você trabalha', n: 'Dias no mês', un: '', ok: v => Number.isInteger(v) && v >= 1 && v <= 31, erro: 'Digite de 1 a 31' },
-    custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Aluguel, luz, internet, DAS…', n: 'Por mês' },
+    custos_fixos: { t: 'CUSTOS FIXOS', p: 'Quanto custa\nabrir a porta?', d: 'Aluguel, luz… sem o DAS', n: 'Por mês' },
     das_valor: { t: 'DAS-MEI', p: 'Qual o valor\ndo seu DAS?', d: 'Está na guia do mês', n: 'Por mês' },
     reserva_meta: { t: 'RESERVA', p: 'Quanto você\nquer guardar?', d: 'Sua meta de reserva', n: 'Meta' },
     reserva_inicial: { t: 'RESERVA', p: 'Quanto você\njá tem hoje?', d: 'As vendas novas somam 10%', n: 'Já tem' },
