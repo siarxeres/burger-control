@@ -31,6 +31,10 @@ a:focus-visible,button:focus-visible{outline:3px solid var(--amber);outline-offs
 .barra [aria-current]{color:#b3330f;font-weight:700}
 .barra [aria-current] svg{fill:#fdd7bf}
 #menu .row{height:calc(62*var(--u));margin-bottom:calc(9*var(--u))}
+/* Cinco linhas em Vendas: mais baixas, para o botão caber acima da barra no celular */
+#vendas .row{height:calc(60*var(--u));margin-bottom:calc(8*var(--u))}
+#vendas p{height:calc(50*var(--u))}
+#vendas .faixa{margin-top:calc(10*var(--u))}
 #menu p{height:calc(48*var(--u))}
 
 /* Medidas do PDF: cada tela tem 396 unidades de largura e cresce por igual */
@@ -809,6 +813,10 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
   const vHoje = r.v.filter(x => x.data === hoje);
   const pix = somar(vHoje.filter(x => /pix/i.test(x.forma_pagamento || '')));
   const cartao = somar(vHoje.filter(ehCartao)), taxas = taxa(vHoje);
+  const ehDinheiro = v => /dinheiro/i.test(v.forma_pagamento || '');
+  const dinheiro = somar(vHoje.filter(ehDinheiro));
+  // Venda do app antigo com outra forma de pagamento, ou sem nenhuma
+  const outras = somar(vHoje.filter(x => !/pix/i.test(x.forma_pagamento || '') && !ehCartao(x) && !ehDinheiro(x)));
 
   const porCategoria = {};
   r.compras.forEach(x => { const c = x.categoria || 'Outros'; porCategoria[c] = (porCategoria[c] || 0) + Number(x.valor); });
@@ -830,7 +838,7 @@ function calcular({ vendas, despesas, ajustes, hoje }) {
 
   return {
     ...r, fixosMes: Math.max(r.fixos, ant.fixos), // para o preço do serviço: no começo do mês as contas ainda não foram lançadas
-    salario, pix, cartao, taxas, caiu: pix + cartao - taxas, categorias, bolsos,
+    salario, pix, cartao, dinheiro, outras, vendeuHoje: somar(vHoje), taxas, caiu: pix + cartao - taxas, categorias, bolsos,
     compras: somar(r.compras),
     faltaVender: distancia == null ? null : Math.max(0, -distancia), acima: distancia == null ? null : Math.max(0, distancia),
     passou: r.vendeu > 0 && r.lucro != null && r.lucro >= 0,
@@ -938,9 +946,10 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
         faixa: c.salario == null || (faltam().length && !vendas.length) ? ['amber', faltam().length === PASSOS.length ? 'Comece por aqui:\n4 passos rápidos' : `Continue: ${faltam().length === 1 ? 'falta 1' : `faltam ${faltam().length}`}\ndos primeiros passos`, () => abrirGuia()]
           : c.passou ? ['green', 'Você já passou do\nponto de equilíbrio ✓', '#equilibrio']
           : ['amber', `Faltam ${reais(c.faltaVender)}\npara empatar`, '#equilibrio'] },
-      { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Anote a venda,\npronto!', sub: 'Hoje, no Pix\ne no cartão', linhas: [
-        ['green', 'Pix hoje', reais(c.pix)], ['coral', 'Cartão', reais(c.cartao)],
-        ['amber', 'Taxas', reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
+      { id: 'vendas', rotulo: '2 · VENDAS', titulo: 'Anote a venda,\npronto!', sub: `Hoje você vendeu\n${reais(c.vendeuHoje)}`, linhas: [
+        ['green', 'Pix', reais(c.pix)], ['coral', 'Cartão', reais(c.cartao)], ['amber', 'Dinheiro', reais(c.dinheiro)],
+        ...(c.outras ? [['green', 'Outras formas', reais(c.outras)]] : []), // o dinheiro vivo e estas não entram em "Caiu na conta"
+        ['coral', 'Taxas', reais(c.taxas), () => abrirAjuste('taxa_cartao')], ['plum', 'Caiu na conta', reais(c.caiu)]],
         faixa: ['coral', '+ Nova venda', abrirVenda] },
       { id: 'compras', rotulo: '3 · COMPRAS', titulo: 'Foto da nota,\npronto!', sub: 'O app lê e separa\npor categoria', linhas: [
         ...[0, 1, 2].map(i => [['coral', 'amber', 'green'][i], c.categorias[i]?.[0] || '—', reais(c.categorias[i]?.[1] ?? 0)]),
@@ -1453,7 +1462,7 @@ const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(
       if (error) throw error;
       vendas.push(data);
       desenhar(); $('venda').close();
-      irPara(forma === 'Dinheiro' ? 'home' : 'vendas'); // dinheiro não tem linha na tela Vendas
+      irPara('vendas');
     });
   });
 
