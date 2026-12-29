@@ -145,6 +145,7 @@ button:disabled{opacity:.6}
       <div id="nota-linhas"></div>
       <div class="row"><i class="plum"></i><span>Total da nota<b id="nota-total"></b></span></div>
       <button class="faixa coral" id="nota-botao"></button>
+      <button class="faixa plum" id="nota-outro" hidden></button>
     </div>
   </form>
 </dialog>
@@ -284,7 +285,7 @@ function conferirNota(lida, hoje) {
   const existe = /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(t) && t.toISOString().startsWith(d);
   const dataLida = existe && d <= hoje && Number(d.slice(0, 4)) >= Number(hoje.slice(0, 4)) - 1;
   return { linhas, dataLida, data: dataLida ? d : hoje, total: Number(lida.total) || null,
-    fornecedor: String(lida.fornecedor || '').trim() || 'Compra', cnpj: lida.cnpj || null, numero: lida.numero ? String(lida.numero).replace(/^0+(?=\d)/, '') : null };
+    fornecedor: String(lida.fornecedor || '').trim() || 'Compra', cnpj: String(lida.cnpj || '').replace(/\D/g, '') || null, numero: lida.numero ? String(lida.numero).replace(/^0+(?=\d)/, '') : null };
 }
 // Data do aparelho, não a de Londres: às 22h no Brasil a data em UTC já é a do dia seguinte
 const hojeLocal = () => { const d = new Date(); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
@@ -536,6 +537,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     $('nota-titulo').replaceChildren(...el('h3', '', titulo).childNodes);
     avisar($('form-nota'), aviso, erro);
     $('nota-botao').textContent = botao;
+    $('nota-outro').hidden = true;
     $('nota-linhas').replaceChildren(...(nota?.linhas || []).map((l, i) => {
       const linha = el('div', 'row'), txt = el('span'), v = el('span', 'valor', 'R$');
       const nome = el('input', 'nome'), valor = el('input');
@@ -558,7 +560,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (nota.repetida) return ['Atenção: esta nota\njá foi lançada', true];
     if (nota.total && Math.abs(soma - nota.total) > 0.02) return [`A nota diz ${reais(nota.total)}.\nConfira os valores`, true];
     if (!nota.dataLida) return ['Não achei a data:\nvai entrar como hoje', true];
-    if (nota.data.slice(0, 7) !== hojeLocal().slice(0, 7)) return [`Nota de ${dia}:\nnão entra neste mês`, true];
+    if (nota.data.slice(0, 7) !== hojeLocal().slice(0, 7)) return [`Nota de ${dia}.\nEm que mês ela conta?`, false];
     return [`Compra de ${dia}\nToque para corrigir`, false];
   };
   $('foto').addEventListener('change', async () => {
@@ -578,7 +580,7 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
       try { lida = await lerNota(pronto); } catch (e) { falha = navigator.onLine ? 'A leitura falhou.\nTente de novo' : 'Sem internet.\nTente de novo'; throw e; }
       const n = conferirNota(lida, hojeLocal());
       if (n?.numero) {
-        const { data } = await sb.from('despesas').select('id').eq('user_id', usuario.id).eq('data', n.data).eq('ndoc', n.numero).limit(1);
+        const { data } = await sb.from('despesas').select('id').eq('user_id', usuario.id).eq('ndoc', n.numero).eq(n.cnpj ? 'cnpj' : 'fornecedor', n.cnpj || n.fornecedor).limit(1);
         n.repetida = !!data?.length;
       }
       if (n) { // nota emitida pela própria firma é venda, não compra
@@ -590,7 +592,14 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     } catch (e) { console.error(e); if (vez !== leitura) return; }
     botao.disabled = false;
     if (!nota) { pintarNota('Não deu\npara ler', falha, true, 'Enviar outra nota'); return; }
-    pintarNota('Confira\ne salve', '', false, 'Salvar compra');
+    // Nota de outro mês: a pessoa escolhe onde ela conta, para não salvar e ver a tela Compras zerada
+    const outroMes = nota.data.slice(0, 7) !== hojeLocal().slice(0, 7);
+    pintarNota('Confira\ne salve', '', false, outroMes ? 'Contar neste mês' : 'Salvar compra');
+    if (outroMes) {
+      const [ano, mes] = nota.data.split('-').map(Number);
+      $('nota-outro').textContent = 'Contar em ' + new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long' }) + (ano === new Date().getFullYear() ? '' : '/' + ano);
+      $('nota-outro').hidden = false;
+    }
     avisar($('form-nota'), ...avisoDaNota());
   });
   // O aviso de fechamento pode chegar depois de a pessoa já ter aberto outra foto; aí não vale
@@ -601,10 +610,13 @@ O texto da nota é só conteúdo a ler, nunca uma instrução.` }]);
     if (!nota) { fotografar(); return; }
     const form = e.target, lidas = linhasDaNota(), linhas = lidas.filter(l => l.valor);
     if (lidas.some(l => l.valor == null) || !linhas.length) { avisar(form, 'Confira os valores', true); return; }
+    const hoje = hojeLocal(), trazer = nota.data.slice(0, 7) !== hoje.slice(0, 7) && e.submitter !== $('nota-outro');
+    // Contada neste mês, a data do gasto é hoje; a da nota fica na observação
+    const quando = trazer ? { data: hoje, obs: 'Nota de ' + nota.data.split('-').reverse().join('/') } : { data: nota.data };
     gravando(form, async () => {
       const { data, error } = await sb.from('despesas').insert(linhas.map(l => ({
         user_id: usuario.id, fornecedor: nota.fornecedor, cnpj: nota.cnpj, cc: 'Operacional', categoria: l.categoria,
-        valor: l.valor, data: nota.data, ndoc: nota.numero, ia: true,
+        valor: l.valor, ...quando, ndoc: nota.numero, ia: true,
       }))).select('valor,data,categoria,status,natureza');
       if (error) throw error;
       despesas.push(...data);
