@@ -151,6 +151,7 @@ Geridos pelo admin. Teste de 14 dias nos dois endereços (`situacao_plano()`); d
 
 13. **Primeiros passos** (abre sozinho uma vez em conta sem nada preenchido nem lançado; depois fica no aviso da tela 1 e no Menu): 4 passos, profissão, salário, contas do mês com o DAS e o primeiro serviço. Dá para pular, voltar e fechar. Grava nos mesmos lugares das outras telas (`ajustes_firma`, `servicos`, `insumos`), sem tabela nova: o que falta sai dos próprios dados (`passosQueFaltam`), então quem já usa só vê o que não preencheu
    - No fim, **atendimentos por mês** (`metaDoMes`) = (salário + contas fixas + DAS) ÷ o que fica de cada atendimento (preço − taxa do cartão − materiais com preço), arredondado para cima. Material sem preço fica fora, e a tela avisa
+   - Voltar (em cima) e Continuar (embaixo) ficam presos na tela, também com o teclado do iPhone aberto (`caberNaTela`). As barrinhas do topo levam aos passos já vistos, e o voltar do celular volta um passo (`irAoPasso` e o histórico). O que foi digitado e não salvo fica em `sessionStorage` até concluir ou sair da conta
    - Não cria venda: "Anote a primeira venda" abre a "+ Nova venda" de sempre
    - O valor pronto do DAS de quem só presta serviço fica em `DAS_SERVICO`: **2027 só entra depois de confirmado o salário mínimo**; sem o ano na lista, o atalho some e a pessoa digita
 
